@@ -102,5 +102,13 @@
     "summary": "A die cutter stamps text into token tiles that ride a fixed-length tape. Send turns until the system prompt is kicked off the end and the model forgets it, try code or Vietnamese, or leave no room for the reply.",
     "parts": 7,
     "thumb": "tokens/thumb.svg"
+  },
+  {
+    "slug": "electric-eel",
+    "title": "an electric eel",
+    "kind": "animal",
+    "summary": "A model eel and a bench model of its electric organ: fire a discharge and watch the voltmeter climb cell by cell, 0.15 V at a time. Stack cells in series for volts, add columns for current, and switch between sensing and hunting.",
+    "parts": 6,
+    "thumb": "electric-eel/thumb.svg"
   }
 ]
