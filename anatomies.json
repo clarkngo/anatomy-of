@@ -94,5 +94,13 @@
     "summary": "Run a golden set of test cards through a test rig: switch the prompt, the grader or the size of the test set and watch the pass rate, the regressions an average hides, and a judge that changes its mind.",
     "parts": 7,
     "thumb": "evals/thumb.svg"
+  },
+  {
+    "slug": "tokens",
+    "title": "tokens and the context window",
+    "kind": "idea",
+    "summary": "A die cutter stamps text into token tiles that ride a fixed-length tape. Send turns until the system prompt is kicked off the end and the model forgets it, try code or Vietnamese, or leave no room for the reply.",
+    "parts": 7,
+    "thumb": "tokens/thumb.svg"
   }
 ]
