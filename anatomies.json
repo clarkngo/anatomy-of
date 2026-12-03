@@ -110,5 +110,13 @@
     "summary": "A model eel and a bench model of its electric organ: fire a discharge and watch the voltmeter climb cell by cell, 0.15 V at a time. Stack cells in series for volts, add columns for current, and switch between sensing and hunting.",
     "parts": 6,
     "thumb": "electric-eel/thumb.svg"
+  },
+  {
+    "slug": "prompt-injection",
+    "title": "prompt injection",
+    "kind": "idea",
+    "summary": "A mail-room bench where the system prompt, the user's request and every fetched document ride one conveyor into one context. Fetch a poisoned page or email, give the model email access, and switch five defences on and off: each one stops one attack and misses another.",
+    "parts": 14,
+    "thumb": "prompt-injection/thumb.svg"
   }
 ]
