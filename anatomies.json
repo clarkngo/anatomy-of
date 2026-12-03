@@ -118,5 +118,13 @@
     "summary": "A mail-room bench where the system prompt, the user's request and every fetched document ride one conveyor into one context. Fetch a poisoned page or email, give the model email access, and switch five defences on and off: each one stops one attack and misses another.",
     "parts": 14,
     "thumb": "prompt-injection/thumb.svg"
+  },
+  {
+    "slug": "git",
+    "title": "git",
+    "kind": "system",
+    "summary": "A rail yard: commits are cars coupled to their parents, branches are signs that slide from car to car, and HEAD is a lit lantern. Run add, commit, branch, merge, push, fetch and pull; pick fast-forward, merge commit or squash, and turn on a conflict.",
+    "parts": 10,
+    "thumb": "git/thumb.svg"
   }
 ]
