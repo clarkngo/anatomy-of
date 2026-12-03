@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
 import * as G from "../tools/anatomy/kit/lathe.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS } from "../tools/callouts.mjs";
 import { vec, cos, toks } from "../rag-pipeline/model.mjs";
 
 const SPACE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "space.json"), "utf8"));
@@ -315,12 +316,20 @@ const DATA = {
   gauge: GAUGE, gaugeR: GAUGE_R, gaugeZ: GAUGE_Z + 0.6,
   parts: Object.fromEntries(PARTS.map(({ id, fact }) => [id, { fact }])),
   dims: SPACE.dims, stress: SPACE.stress,
+  // anchors for the readable labels, in SVG units
+  W, H,
+  callAt: {
+    encoder: at([ENC.x + ENC.w / 2, ENC.y + ENC.d, ENC_H]),
+    bars: at([barX(BARS - 1) + 2, ENC.y + ENC.d, BAR_Z0 + BAR_MAX * 0.6]),
+    gauge: at([GAUGE[0], GAUGE[1] - GAUGE_R * 0.4, GAUGE_Z]),
+  },
 };
 const unit = (v) => { const o = at([0, 0, 0]); const p = at(v); return [p[0] - o[0], p[1] - o[1]]; };
 DATA.EX = unit([1, 0, 0]); DATA.EY = unit([0, 1, 0]); DATA.EZ = unit([0, 0, 1]);
 
 const live = `
 const D = ${JSON.stringify(DATA)};
+${CALLOUT_JS}
 const stage = ROOT.querySelector(".iso-stage");
 const readout = ROOT.querySelector("[data-readout]");
 const liveText = ROOT.querySelector("[data-live]");
@@ -352,6 +361,7 @@ const handEl = stage.querySelector("[data-hand]");
 const handTip = stage.querySelector("[data-handtip] circle");
 const busyEl = stage.querySelector("[data-busy] .iso-solid");
 const groups = $$("[data-part]");
+const co = Callouts(stage, D.W, D.H);
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -479,7 +489,20 @@ function place() {
   setLit(busyEl, drop < 0.6);
   const n = settled ? nearest() : [];
   cardEls.forEach((el, i) => setLit(el.querySelector(".iso-solid"), n.includes(i) || i === hoverCard));
-  scoreEls.forEach((el, i) => { const txt = n.includes(i) ? "cos " + f2(scores()[i]) : ""; if (el.textContent !== txt) el.textContent = txt; });
+  // readable labels: the phrase, its k nearest cards (and a pointed-at card), the gauge, the encoder
+  co.begin();
+  const qAt = P3([p[0], p[1], p[2] + D.mr]);
+  co.put("q", { at: qAt, dx: -14, dy: -16, side: "left", text: "“" + short(d.text, 30) + "”", strong: true });
+  const shown = new Set(n); if (hoverCard >= 0) shown.add(hoverCard);
+  for (const i of shown) {
+    const right = D.labels[i].anchor !== "end";
+    co.put("c" + i, { at: P3([D.seats[i][0], D.seats[i][1], D.mz + D.mr]), dx: right ? 12 : -12, dy: -8, side: right ? "right" : "left", text: D.tags[i] + " · " + f2(scores()[i]) });
+  }
+  const hc = handCard();
+  co.put("gauge", { at: D.callAt.gauge, dx: 34, dy: 52, side: "right", text: "cos θ = " + (hc >= 0 ? f2(scores()[hc]) : "0.00") + (hc >= 0 ? " · " + D.tags[hc] : "") });
+  co.put("enc", { at: D.callAt.encoder, dx: -8, dy: -22, side: "left", text: "encoder · " + D.encName, minor: true });
+  co.put("bars", { at: D.callAt.bars, dx: 10, dy: 10, side: "right", text: words ? "word counts" : "first 12 of " + D.dims + " numbers", minor: true });
+  co.end();
   tagEls.forEach((el, i) => el.setAttribute("data-tone", n.includes(i) ? "hi" : "mid"));
   linkEls.forEach((g, j) => {
     const path = g.querySelector("path"), dots = g.querySelectorAll("circle");
@@ -601,7 +624,7 @@ const plateBody = k.plateHtml({
     { mark: "raised", label: "Store cards, each in the hollow nearest its place on the map" },
   ],
   caption: `Real numbers: every text was embedded offline with nomic-embed-text (${SPACE.dims} numbers per text, run locally) and the page shows the saved results. Similarity is the cosine of the full vectors. The table is a 2-D MDS map of those distances (stress ${SPACE.stress}), snapped to a grid of hollows: a rough picture, while the lit cards come from the full cosine. Word scores use the AI 410 simulator's word-count scorer, as in the RAG figure.`,
-  body: `<div class="iso-stage" tabindex="0" role="group" aria-label="Embeddings meaning table. Left and right arrows choose the phrase; up and down change k; M switches between meaning and word-count scoring; hover or tap a marble to compare it." aria-valuetext="">${svg}</div>
+  body: `<div class="iso-stage" tabindex="0" role="group" aria-label="Embeddings meaning table. Left and right arrows choose the phrase; up and down change k; M switches between meaning and word-count scoring; hover or tap a marble to compare it." aria-valuetext="">${svg}${calloutLayer(W, H)}</div>
 <div class="pc-controls"><label class="pc-group pc-pick"><span>drop in</span><select class="pc-btn" data-pick aria-label="Phrase to drop in">${options}</select></label><button type="button" class="pc-btn" data-nextq aria-label="Next phrase">→</button><span class="pc-group pc-right" role="group" aria-label="k, the number of nearest cards"><span>k</span><button type="button" class="pc-btn" data-kminus aria-label="Fewer cards">−</button><span data-value data-kval>3</span><button type="button" class="pc-btn" data-kplus aria-label="More cards">+</button></span><button type="button" class="pc-btn" data-mode aria-pressed="false" aria-keyshortcuts="M" aria-label="Scorer: meaning or word count">scorer <span>meaning</span></button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
 });
 
@@ -609,7 +632,7 @@ const extra = `<h4 style="margin:6px 0 0">What happened</h4><p class="pc-why" da
 <h4 style="margin:14px 0 0">Every card, scored both ways</h4><p class="tip">Sorted by the scorer you chose; the k returned are in bold. Point at a row to light its marble and swing the gauge to it. Meaning scores sit in a narrow band (about 0.6 to 0.9) because every text here is shop talk in English: read them by rank, not as percentages.</p><div data-rank></div>
 <h4 style="margin:14px 0 0">The vector</h4><div class="pc-vec" data-vec></div>
 <p class="tip">Why can't I type my own phrase? The page has no embedding model in it: every vector was computed ahead of time (<code>embeddings/embed.mjs</code>, with Ollama). In a real app the same model embeds each new question when it arrives, as in <a href="../rag-pipeline/">the RAG pipeline</a>.</p>`;
-const CSS = `
+const CSS = `${CALLOUT_CSS}
 .anatomy-embed [data-busy] .iso-solid[data-lit]>.iso-fill,.anatomy-embed [data-busy] .iso-solid[data-lit]>.iso-top,.anatomy-embed [data-busy] .iso-solid[data-lit]>.iso-shade{fill:var(--anatomy-lit)}
 .anatomy-embed [data-card] .iso-solid[data-lit]>.iso-fill,.anatomy-embed [data-card] .iso-solid[data-lit]>.iso-shade{fill:var(--anatomy-lit);stroke:none}
 .anatomy-embed [data-qmarble] .iso-edge{stroke-width:1.3}
