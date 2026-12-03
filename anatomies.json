@@ -78,5 +78,13 @@
     "summary": "Send one request down a rail: the router turns it, auth checks the session, the handler asks the cache, and on a miss the ORM queries the database. Flip the index, flush the cache, expire the session.",
     "parts": 10,
     "thumb": "full-stack-app/thumb.svg"
+  },
+  {
+    "slug": "embeddings",
+    "title": "embeddings",
+    "kind": "idea",
+    "summary": "Drop a phrase onto a meaning table: real embeddings place it among the store cards it means, and the k nearest light up by cosine. Switch to word counts and watch “send back” miss the return policy.",
+    "parts": 8,
+    "thumb": "embeddings/thumb.svg"
   }
 ]
