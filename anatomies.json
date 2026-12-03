@@ -86,5 +86,13 @@
     "summary": "Drop a phrase onto a meaning table: real embeddings place it among the store cards it means, and the k nearest light up by cosine. Switch to word counts and watch “send back” miss the return policy.",
     "parts": 8,
     "thumb": "embeddings/thumb.svg"
+  },
+  {
+    "slug": "evals",
+    "title": "evals",
+    "kind": "system",
+    "summary": "Run a golden set of test cards through a test rig: switch the prompt, the grader or the size of the test set and watch the pass rate, the regressions an average hides, and a judge that changes its mind.",
+    "parts": 7,
+    "thumb": "evals/thumb.svg"
   }
 ]
