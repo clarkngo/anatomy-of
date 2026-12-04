@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
 import * as G from "../tools/anatomy/kit/lathe.mjs";
-import { calloutLayer, CALLOUT_CSS, CALLOUT_JS } from "../tools/callouts.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 import { vec, cos, toks } from "../rag-pipeline/model.mjs";
 
 const SPACE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "space.json"), "utf8"));
@@ -617,7 +617,7 @@ const options = DROPS.map((d, i) => `<option value="${i}">${d.text}</option>`).j
 const plateBody = k.plateHtml({
   fig: "Fig 11",
   title: "Embeddings · meaning as position",
-  hint: "← → phrase · ↑ ↓ k · M meaning/words · F expand",
+  hint: "← → phrase · ↑ ↓ k · M meaning/words · L labels · F expand",
   readout: "meaning",
   keys: [
     { mark: "lit", label: "The phrase, its k nearest cards, and the angle between their vectors" },
@@ -625,7 +625,7 @@ const plateBody = k.plateHtml({
   ],
   caption: `Real numbers: every text was embedded offline with nomic-embed-text (${SPACE.dims} numbers per text, run locally) and the page shows the saved results. Similarity is the cosine of the full vectors. The table is a 2-D MDS map of those distances (stress ${SPACE.stress}), snapped to a grid of hollows: a rough picture, while the lit cards come from the full cosine. Word scores use the AI 410 simulator's word-count scorer, as in the RAG figure.`,
   body: `<div class="iso-stage" tabindex="0" role="group" aria-label="Embeddings meaning table. Left and right arrows choose the phrase; up and down change k; M switches between meaning and word-count scoring; hover or tap a marble to compare it." aria-valuetext="">${svg}${calloutLayer(W, H)}</div>
-<div class="pc-controls"><label class="pc-group pc-pick"><span>drop in</span><select class="pc-btn" data-pick aria-label="Phrase to drop in">${options}</select></label><button type="button" class="pc-btn" data-nextq aria-label="Next phrase">→</button><span class="pc-group pc-right" role="group" aria-label="k, the number of nearest cards"><span>k</span><button type="button" class="pc-btn" data-kminus aria-label="Fewer cards">−</button><span data-value data-kval>3</span><button type="button" class="pc-btn" data-kplus aria-label="More cards">+</button></span><button type="button" class="pc-btn" data-mode aria-pressed="false" aria-keyshortcuts="M" aria-label="Scorer: meaning or word count">scorer <span>meaning</span></button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
+<div class="pc-controls"><label class="pc-group pc-pick"><span>drop in</span><select class="pc-btn" data-pick aria-label="Phrase to drop in">${options}</select></label><button type="button" class="pc-btn" data-nextq aria-label="Next phrase">→</button><span class="pc-group pc-right" role="group" aria-label="k, the number of nearest cards"><span>k</span><button type="button" class="pc-btn" data-kminus aria-label="Fewer cards">−</button><span data-value data-kval>3</span><button type="button" class="pc-btn" data-kplus aria-label="More cards">+</button></span><button type="button" class="pc-btn" data-mode aria-pressed="false" aria-keyshortcuts="M" aria-label="Scorer: meaning or word count">scorer <span>meaning</span></button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
 });
 
 const extra = `<h4 style="margin:6px 0 0">What happened</h4><p class="pc-why" data-why aria-live="polite"></p>
