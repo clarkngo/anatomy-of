@@ -2,7 +2,8 @@
 // size, joined to the part it names by a thin leader. The drawing's engraved text stays as texture;
 // anything a reader must read goes here instead.
 //
-// Build:   put calloutLayer(W, H) inside .iso-stage, right after the figure's <svg>, and add CALLOUT_CSS.
+// Build:   put calloutLayer(W, H) inside .iso-stage, right after the figure's <svg>, add CALLOUT_CSS,
+//          and put LABELS_BUTTON in the controls (it toggles the labels; key L; the choice is remembered).
 // Page:    inline CALLOUT_JS, then  const co = Callouts(stage, W, H);
 //          each frame: co.begin(); co.put("id", { at: [x, y], dx, dy, text, side, minor, strong }); co.end();
 //          `at` is a point in the figure's SVG units (iso(p, P)); dx, dy offset the label from it, in the
@@ -13,9 +14,12 @@
 export const calloutLayer = (W, H) =>
   `<div class="iso-callouts" aria-hidden="true"><svg class="iso-leaders" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"></svg></div>`;
 
+export const LABELS_BUTTON = `<button type="button" class="pc-btn" data-labels aria-pressed="true" aria-keyshortcuts="L" aria-label="Show or hide the labels" title="Labels (L)">labels <span data-labels-state>on</span></button>`;
+
 export const CALLOUT_CSS = `
 .iso-stage{position:relative}
-.iso-callouts{position:absolute;inset:0;pointer-events:none;z-index:1}
+.iso-callouts{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.iso-callouts[data-off]{display:none}
 .iso-leaders{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .iso-leaders line{stroke:var(--anatomy-mid);stroke-width:1;vector-effect:non-scaling-stroke}
 .iso-leaders circle{fill:var(--anatomy-strong,var(--anatomy-hi))}
@@ -41,10 +45,35 @@ function Callouts(stage, W, H) {
     return it;
   }
   const narrow = () => layer.clientWidth < 520;
-  return {
+  const svg = stage.querySelector("svg");
+  // fit the layer to where the drawing actually is: the svg's box, then its viewBox letterbox inside it
+  function fit() {
+    const st = stage.getBoundingClientRect(), b = svg.getBoundingClientRect();
+    const k = Math.min(b.width / W, b.height / H) || 1;
+    const w = W * k, h = H * k, x = b.left - st.left + (b.width - w) / 2, y = b.top - st.top + (b.height - h) / 2;
+    const css = "left:" + x.toFixed(1) + "px;top:" + y.toFixed(1) + "px;width:" + w.toFixed(1) + "px;height:" + h.toFixed(1) + "px";
+    if (layer._css !== css) { layer._css = css; layer.style.cssText = css; }
+  }
+  // the labels toggle
+  const root = stage.closest(".anatomy-embed") || document;
+  const btn = root.querySelector("[data-labels]"), KEY = "anatomy-labels";
+  let on = true; try { on = localStorage.getItem(KEY) !== "off"; } catch (e) {}
+  function show(v) {
+    on = v; v ? layer.removeAttribute("data-off") : layer.setAttribute("data-off", "");
+    if (btn) { btn.setAttribute("aria-pressed", String(v)); const t = btn.querySelector("[data-labels-state]"); if (t) t.textContent = v ? "on" : "off"; }
+    try { localStorage.setItem(KEY, v ? "on" : "off"); } catch (e) {}
+    if (v) api.end();
+  }
+  if (btn) btn.addEventListener("click", () => show(!on));
+  root.addEventListener("keydown", (e) => {
+    if ((e.key === "l" || e.key === "L") && !e.metaKey && !e.ctrlKey && !e.altKey && e.target.closest(".iso-stage, .pc-controls")) { e.preventDefault(); show(!on); }
+  });
+  const api = {
     begin() { seen = new Set(); },
     put(id, o) { seen.add(id); const it = get(id); it.o = o; },
     end() {
+      if (!on) return;
+      fit();
       const s = layer.clientWidth / W || 1, wide = layer.clientWidth;
       const live = [];
       for (const [id, it] of items) {
@@ -82,5 +111,9 @@ function Callouts(stage, W, H) {
       }
     },
   };
+  // re-place on any size change: window resize, expand, fonts settling
+  new ResizeObserver(() => api.end()).observe(svg);
+  requestAnimationFrame(() => show(on));
+  return api;
 }
 `;
