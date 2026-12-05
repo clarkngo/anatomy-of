@@ -13,6 +13,7 @@
 // page of English at build time. Windows of 32 to 64 tokens and the prices are illustrative.
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
 import { CORPUS, train, vocabOf, bpeEncode, tokLabel } from "./bpe.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 // ---------- the model ----------
 const MERGES = train(CORPUS);
@@ -338,6 +339,14 @@ const DATA = {
   G, merges: MERGES, vocab: VOCAB.slice(256).map((b) => b), n0: N0, r0: R0, ns: NS, rs: RS, price: PRICE,
   system: SYSTEM, turns: TURNS, other: OTHER, doc: DOC, samples: SAMPLES, role: ROLE,
   parts: Object.fromEntries(PARTS.map(({ id, fact }) => [id, fact])),
+  // anchors for the readable labels, in SVG units
+  W, H,
+  callAt: {
+    counter: at([HEAD.x + HEAD.w / 2, HEAD.y + HEAD.d, HEAD_Z[0] + 4]),
+    ribbon: at([RIBBON.x + 8, RIBBON.y + RIBBON.d, RIBBON_Z + 0.25]),
+    bin: at([BIN.x + BIN.w / 2, BIN.y + BIN.d, BIN_H]),
+    lamps: Object.fromEntries(LAMPS.map((l) => [l.label, at([l.x, LAMP_Y - 1.25, HEAD_Z[1] + 0.9])])),
+  },
 };
 
 const live = `
@@ -350,6 +359,7 @@ ${roomSvg.toString()}
 ${wheelTurn.toString()}
 ${bpeEncode.toString()}
 ${tokLabel.toString()}
+${CALLOUT_JS}
 const VOCAB = Array.from({ length: 256 }, (_, i) => [i]).concat(D.vocab);
 const stage = ROOT.querySelector(".iso-stage");
 const readout = ROOT.querySelector("[data-readout]");
@@ -366,6 +376,7 @@ const nButtons = [...ROOT.querySelectorAll("[data-n]")], rButtons = [...ROOT.que
 const docButton = ROOT.querySelector("[data-doc]"), resetButton = ROOT.querySelector("[data-reset]"), sendButton = ROOT.querySelector("[data-send]");
 const input = ROOT.querySelector("[data-text]"), sampleButtons = [...ROOT.querySelectorAll("[data-sample]")];
 const previewEl = ROOT.querySelector("[data-preview]"), previewStats = ROOT.querySelector("[data-preview-stats]");
+const co = Callouts(stage, D.W, D.H);
 const logEl = ROOT.querySelector("[data-log]"), meterEl = ROOT.querySelector("[data-meter]"), meterText = ROOT.querySelector("[data-meter-text]");
 
 const shift = (dx, dy, dz) => [D.EX[0] * dx + D.EY[0] * dy + D.EZ[0] * dz, D.EX[1] * dx + D.EY[1] * dy + D.EZ[1] * dz];
@@ -376,7 +387,7 @@ const setText = (el, text) => { if (el.textContent !== text) el.textContent = te
 const follow = (x, target, rate, dt) => { const nx = target + (x - target) * Math.exp(-rate * dt); return Math.abs(nx - target) < 0.01 ? target : nx; };
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const xWallOf = (n) => G.x1 - n * G.c;
-const toks = (text, seg, msg) => [{ label: D.role[seg], seg, role: true, msg, raw: "" }].concat(bpeEncode(text, D.merges).map((id) => { const b = VOCAB[id]; return { label: tokLabel(b), seg, msg, raw: new TextDecoder().decode(new Uint8Array(b)) }; }));
+const toks = (text, seg, msg) => [{ label: D.role[seg], seg, role: true, msg, raw: "" }].concat(bpeEncode(text, D.merges).map((id) => { const b = VOCAB[id]; return { label: tokLabel(b), seg, msg, id, raw: new TextDecoder().decode(new Uint8Array(b)) }; }));
 const money = (x) => "$" + (x < 0.001 ? x.toFixed(5) : x.toFixed(4));
 
 // ---------- state ----------
@@ -589,6 +600,32 @@ function render() {
   setText(binEl, dropped + " tok");
   drawRibbon();
   setText(readout, readoutText());
+  labels();
+}
+// readable labels: the text going in, the newest token, the system prompt, the wall, the counter and its events
+const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+const tileTop = (t, side) => iso([t.x, t.y + side * G.tile.d / 2, t.z + G.tile.h], G.P);
+function labels() {
+  co.begin();
+  const rib = ribbonText.replace(/\s+/g, " ").trim();
+  if (rib) co.put("ribbon", { at: D.callAt.ribbon, dx: -28, dy: 42, side: "left", text: "next in: “" + clip(rib, 34) + "”", strong: true });
+  co.put("wall", { at: iso([wallX + G.c / 2, -25, 13.4], G.P), dx: -22, dy: -4, side: "left", text: "window · " + N + " tokens", minor: true });
+  const sys = msgs[0] && msgs[0].seg === "sys" ? msgs[0] : null;
+  if (sys && tiles.length) {
+    const left = sys.n - sys.dropped, t0 = tiles[0];
+    const text = left === sys.n ? "system prompt · " + sys.n + " tokens" : left > 0 ? "system prompt · " + sys.dropped + " of " + sys.n + " dropped" : "system prompt gone: now English";
+    co.put("sys", { at: tileTop(t0, 1), dx: -6, dy: 72, side: "left", text, strong: left < sys.n });
+  }
+  const t = tiles[tiles.length - 1];
+  // pinned to the cell the tile lands in, so the label steps one cell per token instead of riding the slide
+  if (t) co.put("new", { at: iso([targetX(tiles.length - 1), G.yc - G.tile.d / 2, G.beltZ + G.tile.h], G.P), dx: 8, dy: -32, side: "right", text: t.role ? "newest token " + t.label + " · role marker" : "newest token “" + clip(t.label, 12) + "” · id " + t.id });
+  // the counter; while a lamp is lit its event leads the label and the leader points at that lamp
+  const ev = lamps.REFUSED > 0.5 ? ["REFUSED", "refused"] : lamps.CUT > 0.5 ? ["CUT", "reply cut"] : lamps.KICK > 0.5 ? ["KICK", "kicked off"] : null;
+  const used = tiles.length + " used · " + Math.max(0, N - tiles.length) + " left of " + N;
+  co.put("count", { at: ev ? D.callAt.lamps[ev[0]] : D.callAt.counter, dx: -14, dy: ev ? -76 : -98, side: "left", text: ev ? ev[1] + " · " + used : used, strong: !!ev });
+  if (R) co.put("room", { at: iso([G.x1 - R * G.c + 7, -7.5, 13], G.P), dx: 10, dy: -36, side: "right", text: "reply room · " + R + " kept free", minor: true });
+  co.put("bin", { at: D.callAt.bin, dx: 4, dy: 40, side: "right", text: "forgotten · " + dropped + " tokens", minor: true });
+  co.end();
 }
 function snap() {
   wallX = xWallOf(N);
@@ -701,19 +738,19 @@ const btn = (attr, value, label, on, extra = "") => `<button type="button" class
 const plateBody = k.plateHtml({
   fig: "Fig 13",
   title: "Tokens · one window for everything",
-  hint: "Enter send · W R P settings · F expand",
+  hint: "Enter send · W R P settings · L labels · F expand",
   readout: first,
   keys: [
     { mark: "lit", label: "System prompt: “Always answer in French.”" },
     { mark: "raised", label: "One tile = one token; the model's replies are the lower tiles" },
   ],
   caption: `The tokenizer is a real byte-pair encoder with a toy vocabulary: ${MERGES.length} merges learned from one page of English, so its counts are illustrative and smaller vocabularies split more than real ones do. The windows (32 to 64 tokens) are toy sizes; real models hold 100,000 tokens or more, and fill up the same way. Prices are illustrative. The replies are scripted: the model answers in French only while every token of the system prompt is still on the tape.`,
-  body: `<div class="iso-stage" tabindex="0" role="group" aria-label="Tokens and the context window. Enter sends the next message; W, R and P change the window, the reply room and what happens at the limit; hover or tap a part to read about it.">${svg}</div>
-<div class="pc-controls"><span class="pc-group" role="group" aria-label="Context window, in tokens"><span class="tk-k">window</span>${NS.map((n) => btn("data-n", n, n, n === N0)).join("")}</span><span class="pc-group" role="group" aria-label="Reply room, in tokens"><span class="tk-k">reply room</span>${RS.map((r) => btn("data-r", r, r, r === R0)).join("")}</span><span class="pc-group" role="group" aria-label="At the limit"><span class="tk-k">at the limit</span>${btn("data-pol", "drop", "drop oldest", true)}${btn("data-pol", "refuse", "refuse", false)}</span><span class="pc-group pc-right">${btn("data-doc", "1", "+ doc chunk", false, ` aria-keyshortcuts="D"`)}<button type="button" class="pc-btn" data-reset aria-keyshortcuts="X">Reset</button>${EXPAND_BUTTON}</span><span class="pc-live" aria-live="polite" data-live></span></div>
+  body: `<div class="iso-stage" tabindex="0" role="group" aria-label="Tokens and the context window. Enter sends the next message; W, R and P change the window, the reply room and what happens at the limit; hover or tap a part to read about it.">${svg}${calloutLayer(W, H)}</div>
+<div class="pc-controls"><span class="pc-group" role="group" aria-label="Context window, in tokens"><span class="tk-k">window</span>${NS.map((n) => btn("data-n", n, n, n === N0)).join("")}</span><span class="pc-group" role="group" aria-label="Reply room, in tokens"><span class="tk-k">reply room</span>${RS.map((r) => btn("data-r", r, r, r === R0)).join("")}</span><span class="pc-group" role="group" aria-label="At the limit"><span class="tk-k">at the limit</span>${btn("data-pol", "drop", "drop oldest", true)}${btn("data-pol", "refuse", "refuse", false)}</span><span class="pc-group pc-right">${btn("data-doc", "1", "+ doc chunk", false, ` aria-keyshortcuts="D"`)}<button type="button" class="pc-btn" data-reset aria-keyshortcuts="X">Reset</button>${LABELS_BUTTON}${EXPAND_BUTTON}</span><span class="pc-live" aria-live="polite" data-live></span></div>
 <div class="tk-compose"><label class="tk-k" for="tk-text">next message</label><input id="tk-text" class="tk-input" data-text type="text" maxlength="80" autocomplete="off" spellcheck="false" value="${TURNS[0].q}"><button type="button" class="pc-btn tk-send" data-send>Send →</button><span class="tk-samples" role="group" aria-label="Sample messages">${SAMPLES.map((s, i) => btn("data-sample", s.id, s.label, i === 0)).join("")}</span></div>`,
 });
 
-const css = `
+const css = `${CALLOUT_CSS}
 .anatomy-embed .tk-k{font:12px var(--anatomy-mono);color:var(--muted);margin-right:2px}
 .anatomy-embed .pc-group[role="group"]{flex-wrap:wrap}
 .anatomy-embed .tk-compose{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 4px 6px;font:12px/1 var(--anatomy-mono)}
