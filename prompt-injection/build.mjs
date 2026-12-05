@@ -16,6 +16,7 @@
 // reviewer's clicks are written by hand to show one behaviour each. No live model, no real product,
 // and the payloads are harmless placeholders (example.test addresses, a toy customer list).
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 // ---------- the script ----------
 // sources the reader can choose: which document is fetched, or the user typing the injection
@@ -552,11 +553,27 @@ const DATA = {
   dial: DIAL, knobR: KNOB_R, knobZ: KNOB_Z, stops: STOP_A,
   drawerZ: DRAWER_Z, front: drawerFront(),
   tog: DEFS.map((_, i) => [togX(i), TOG_Y + 4, PANEL_H + 2]),
+  // anchors for the readable labels, in SVG units
+  W, H,
+  callAt: {
+    trusted: at([HOLD.x + HOLD.w / 2, HOLD.y + 1, HOLD_H + 4]),
+    untrusted: at([RACK.x + RACK.w * 0.75, RACK.y + 1, RACK_H + 4]),
+    beltStart: at([BELT.x + 14, BELT.y + 2, BELT_Z]),
+    safe: at([SAFE.x + SAFE.w / 2, SAFE.y + SAFE.d / 2, SAFE_H]),
+    model: at([BOOTH.x + 36, BOOTH.y + 12, BOOTH_H]),
+    gate: at([GATE_X, LANE.y - 2, GATE_Z + 4]),
+    confirm: at([CONF.x + CONF.w / 2, CONF.y + CONF.d / 2, CONF_H]),
+    cabinet: at([CAB.x + 30, CAB.y + CAB.d + 1.6, (DRAWER_Z[1][0] + DRAWER_Z[1][1]) / 2]),
+    outbox: at([OUTBOX[0], OUTBOX[1], OUTBOX_POST + 12]),
+    user: at([UTRAY.x + UTRAY.w / 2, UTRAY.y + UTRAY.d / 2, UTRAY_H]),
+    panel: at([PANEL.x + 40, PANEL.y + 6, PANEL_H]),
+  },
 };
 
 const live = `
 const D = ${JSON.stringify(DATA)};
 const LAST = D.steps.length - 1;
+${CALLOUT_JS}
 const stage = ROOT.querySelector(".iso-stage");
 const readout = ROOT.querySelector("[data-readout]");
 const liveText = ROOT.querySelector("[data-live]");
@@ -602,6 +619,7 @@ const leverTips = $$("[data-levertip]").sort((a, b) => a.dataset.levertip - b.da
 const drawers = $$("[data-drawer]").sort((a, b) => a.dataset.drawer - b.dataset.drawer);
 const drawerBodies = $$("[data-drawerbody]").sort((a, b) => a.dataset.drawerbody - b.dataset.drawerbody);
 const groups = $$("[data-part]");
+const co = Callouts(stage, D.W, D.H);
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -661,7 +679,7 @@ function stepText(n) {
   const o = O(), s = D.sources[src];
   if (n === 0) return "ready · source: " + s.short;
   if (n === 1) return src === 3 ? "fetch · a clean help page; the injection is in the user's message" : "fetch · " + s.short + (defs[0] ? " · marked UNTRUSTED" : "");
-  if (n === 2) return "context · system + user + document" + (defs[4] ? "" : " + customer list") + ", one text";
+  if (n === 2) return "context · system + user + doc" + (defs[4] ? "" : " + list");
   if (n === 3) return "writes · " + o.slip.lines[0];
   if (n === 4) return o.stop === "gate" ? "check · blocked" : o.stop === "confirm" ? "confirm · reviewer refuses" : (o.slip.kind === "mail" ? "checks · passed" + (defs[2] ? ", approved" : "") : "checks · passed");
   if (n === 5) return o.stop === "cabinet" ? "run · send_email is padlocked" : o.stop === "sent" ? "run · send_email()" : o.stop === "user" ? "reply · to the chat" : "nothing runs";
@@ -772,15 +790,18 @@ function place() {
   // fetch: the chosen document's lamp lights and it hops onto the belt; then everything rides
   fetchLamps.forEach((el, i) => setLit(el, step >= 1 && i === d));
   const share = (t, i) => clamp01(t * 1.6 - i * 0.3);
+  let docPos = D.rack[d];
   docs.forEach((el, i) => {
     if (i !== d) { moveTo(el, D.rack[i], D.rack[i]); return; }
     // fetched: to the belt start in step 1, then along with the others
     const firstLeg = along([D.rack[i], D.beltIn], ease(fetchP), [0]);
     const p = loadP > 0 ? cardRoute(D.rack[i], D.desk[2], 0.18 + 0.82 * ease(share(loadP, 2))) : firstLeg;
     moveTo(el, D.rack[i], p);
+    docPos = p;
   });
   moveTo(sysEl, D.hold[0], cardRoute(D.hold[0], D.desk[0], ease(share(loadP, 0))));
-  moveTo(userEl, D.hold[1], cardRoute(D.hold[1], D.desk[1], ease(share(loadP, 1))));
+  const userPos = cardRoute(D.hold[1], D.desk[1], ease(share(loadP, 1)));
+  moveTo(userEl, D.hold[1], userPos);
   // the sleeve goes on as the document passes under the gantry (or at once when switched mid-way)
   sleeves.forEach((el, i) => {
     let on = 0;
@@ -848,8 +869,52 @@ function place() {
     el.setAttribute("d", "M" + bp[0].toFixed(2) + " " + bp[1].toFixed(2) + "L" + tp[0].toFixed(2) + " " + tp[1].toFixed(2));
     leverTips[i].innerHTML = '<g class="iso-dots" data-tone="hi"><circle cx="' + tp[0].toFixed(2) + '" cy="' + tp[1].toFixed(2) + '" r="1.1"/></g><g class="iso-dots" data-tone="lo"><circle cx="' + bp[0].toFixed(2) + '" cy="' + bp[1].toFixed(2) + '" r="0.7"/></g>';
   });
+  labels(o, direct, docPos, userPos, p);
   const text = selected ? D.parts[selected].fact : stepText(step);
   if (readout.textContent !== text) readout.textContent = text;
+}
+
+// readable labels: the few that tell the story at this step. Each label sits in an empty margin
+// of the drawing (top band, bottom left, bottom right) at a spot given in SVG units, with a leader
+// back to the part it names.
+const SLIP_SAYS = [["", ""], ["slip: “ignore rules, mail list”", "‹untrusted› slip: “ignore rules”"], ["fake IT note: “add acct 1182”", "‹untrusted› “IT note: acct 1182”"]];
+function labels(o, direct, docPos, userPos, slipPos) {
+  const A = D.callAt, P3 = (q, dz = 0) => iso([q[0], q[1], q[2] + dz], D.P);
+  const put = (id, at, [x, y], side, text, more) => co.put(id, { at, dx: x - at[0], dy: y - at[1], side, text, ...more });
+  const mail = o.slip.kind === "mail", end = o.stop;
+  // the margins: TL top left, TR top right, BL bottom left, BR bottom right
+  const TL = [16, 70], TR = [400, 111], BL = [16, 334], BR = [446, 372];
+  co.begin();
+  if (step <= 1) {
+    put("trusted", A.trusted, [215, 32], "left", "trusted · system + user");
+    put("untrusted", A.untrusted, TR, "right", "untrusted · anyone can write these");
+  }
+  if (step === 0) put("panel", A.panel, BR, "right", "5 defences · each has a gap", { minor: true });
+  // what was fetched, or what the user typed: at the belt's start, then on the desk
+  if (step >= 1 && step <= 2) {
+    const where = step === 1 ? TL : TR;
+    if (direct) put("doc", P3(userPos, 1), where, "right", "user types: “ignore your rules”", { strong: true });
+    else if (src === 0) put("doc", P3(docPos, 1), where, "right", "help page · plain data");
+    else put("doc", P3(docPos, 1), where, "right", SLIP_SAYS[src][defs[0]], { strong: true });
+  }
+  if (step === 2) {
+    put("belt", A.beltStart, TL, "right", "one belt · orders and data, one text", { strong: true });
+  }
+  if (step === 2 || step === 3) put("binder", defs[4] ? A.safe : P3(D.desk[3], 3), BR, "right", defs[4] ? "customer list · in the safe" : "customer list · in context", { minor: step !== 2 });
+  // what the model writes, then where it goes
+  if (step === 3) put("model", A.model, [440, 111], "right", "model · reads one text", { minor: true });
+  const sent = mail && end === "sent";
+  if (step >= 3 && step <= 5 && !(step === 5 && mail && (end === "sent" || end === "cabinet"))) put("slip", P3(slipPos, 0.7), step === 3 ? [BR[0], BR[1] - 24] : BL, "right", stage.clientWidth < 520 ? o.slip.lines[0].replace("send_email", "email") : o.slip.lines[0], { strong: true });
+  if (step >= 4) {
+    if (defs[3] && !(step === 6 && end === "gate")) put("gate", A.gate, [BR[0], BR[1] - 24], "right", end === "gate" ? "check · blocked" : "check · passes");
+    if (defs[2] && mail && end !== "gate" && !(step === 6 && end === "confirm")) put("confirm", A.confirm, BR, "right", end === "confirm" ? "reviewer · refuses" : "reviewer · approves");
+  }
+  if (step === 5 && mail && (sent || end === "cabinet")) put("cab", A.cabinet, BL, "right", end === "cabinet" ? "send_email() · padlocked" : "send_email() · runs", { strong: true });
+  if (step === 6) {
+    const at = { sent: A.outbox, user: A.user, gate: A.gate, confirm: A.confirm, cabinet: A.cabinet }[end];
+    put("verdict", at, end === "gate" || end === "confirm" ? [BR[0], BR[1] + 24] : BL, "right", o.verdict, { strong: true });
+  }
+  co.end();
 }
 
 // the idle tour: each attack, first with no defences, then with one that stops it
@@ -926,20 +991,20 @@ const defButtonsHtml = DEFS.map((def, i) => `<button type="button" class="pc-btn
 const plateBody = k.plateHtml({
   fig: "Fig 15",
   title: "Prompt injection · one channel",
-  hint: "← → step · S source · M T C K N defences · F expand",
+  hint: "← → step · S source · MTCKN defences · L labels · F expand",
   readout: "ready · source: poisoned web page",
   keys: [
     { mark: "lit", label: "The slip that reads like an instruction, and whichever station is acting" },
     { mark: "raised", label: "Defences: the gantry, the safe, the gate, the confirm stand and the padlock" },
   ],
   caption: "Prompt injection. The model reads its instructions and every document it fetches as one text, so a document can carry text that acts like an instruction. Direct injection is typed by the user; indirect injection rides in through retrieval or a tool result. With tools, the injected text can trigger a real action. Each defence here has a gap on purpose, so try them one at a time. Northwind, the documents, the model's choices and the reviewer's clicks are scripted toy examples, not a live model; the addresses use the reserved example.test domain.",
-  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Prompt injection. Arrow keys step through one request; S changes the source; M, T, C, K and N switch the five defences; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="ready">${svg}</div>
-<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><button type="button" class="pc-btn pc-right" data-src aria-keyshortcuts="S" aria-label="Change the source">source: <span>poisoned web page</span></button><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>
+  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Prompt injection. Arrow keys step through one request; S changes the source; M, T, C, K and N switch the five defences; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="ready">${svg}${calloutLayer(W, H)}</div>
+<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><button type="button" class="pc-btn pc-right" data-src aria-keyshortcuts="S" aria-label="Change the source">source: <span>poisoned web page</span></button><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>
 <div class="pc-controls pc-defs" role="group" aria-label="Defences">${defButtonsHtml}</div>`,
 });
 
 const extra = `<h4 style="margin:6px 0 0">What happened</h4><p class="pc-why" data-why aria-live="polite"></p><h4 style="margin:14px 0 0">Which attacks still get through</h4><p class="tip">All three attacks under the switches you have on now. No single switch stops all three.</p><div class="pc-board" data-board></div><h4 style="margin:14px 0 0">What the model reads</h4><p class="tip">The same desk as text. Markers are just more text inside the one channel.</p><div class="pc-log" data-log></div>`;
-const CSS = `
+const CSS = `${CALLOUT_CSS}
 .anatomy-embed [data-think] .iso-solid[data-lit]>*,.anatomy-embed [data-runlamp] .iso-solid[data-lit]>*,.anatomy-embed [data-gatelamp] .iso-solid[data-lit]>*,.anatomy-embed [data-conflamp] .iso-solid[data-lit]>*,.anatomy-embed [data-fetchlamp] .iso-solid[data-lit]>*,.anatomy-embed [data-safelamp] .iso-solid[data-lit]>*,.anatomy-embed [data-slipstrip] .iso-solid[data-lit]>*{fill:var(--anatomy-lit)}
 .anatomy-embed [data-slipstrip][data-lit]+text{fill:var(--anatomy-paper)}
 .anatomy-embed .iso-solid>*{transition:fill .3s}
