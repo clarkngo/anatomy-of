@@ -442,7 +442,7 @@ function send(text) {
   const limit = N - R;
   if (policy === "refuse" && tiles.length + need > limit) {
     lamps.REFUSED = 1;
-    lastEvent = "refused · " + tiles.length + " in context + " + need + " new = " + (tiles.length + need) + " > " + limit + " (window " + N + " − reply room " + R + ")";
+    lastEvent = "refused · " + tiles.length + " + " + need + " new = " + (tiles.length + need) + " > " + limit + " that fit";
     announce("Request refused: " + tiles.length + " tokens already in the context plus " + need + " new is " + (tiles.length + need) + ", more than the " + limit + " that fit with " + R + " kept for the reply. Clear the conversation or switch to drop oldest.");
     lastTurn = null;
     render();
@@ -751,6 +751,9 @@ const plateBody = k.plateHtml({
 });
 
 const css = `${CALLOUT_CSS}
+.anatomy-embed .iso-plate{padding-bottom:58px}
+.anatomy-embed .iso-plate-corner[data-corner="readout"]{bottom:18px}
+@media (max-width:600px){.anatomy-embed .iso-plate{padding-bottom:50px}.anatomy-embed .iso-plate-corner[data-corner="readout"]{bottom:0;left:0;white-space:normal;text-align:right;line-height:1.35}}
 .anatomy-embed .tk-k{font:12px var(--anatomy-mono);color:var(--muted);margin-right:2px}
 .anatomy-embed .pc-group[role="group"]{flex-wrap:wrap}
 .anatomy-embed .tk-compose{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 4px 6px;font:12px/1 var(--anatomy-mono)}
