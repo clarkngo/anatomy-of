@@ -10,6 +10,7 @@ import * as k from "../tools/anatomy/kit/iso-kit.mjs";
 import { kitScript } from "../tools/anatomy/scripts/inline-kit.mjs";
 import { EXPAND_BUTTON, EXPAND_CSS, EXPAND_JS } from "../tools/expand.mjs";
 import { CONTRAST_CSS } from "../tools/contrast.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const theme = process.argv.includes("--dark") ? "dark" : "light";
@@ -423,10 +424,23 @@ const DATA = {
   tape: TAPE, slot: [slotX(5), TILE_Y, RAIL_H], slots: [0, 1, 2, 3, 4].map(slotX), candZ: SLEEVE.h,
   topks: TOPKS, gateX: GATE_X, attn: ATTN,
   knob: KNOB, knobR: KNOB_R, knobZ: KNOB_Z[1], knobAngles: TEMPS.map((_, i) => knobAngle(i)),
+  // anchors for the readable labels, in SVG units
+  W, H,
+  callAt: {
+    context: at([slotX(0), TILE_Y + TILE.d / 2, RAIL_H + TILE.h]),
+    head: (() => { const a = at([slotX(0), READ.y + READ.d / 2, HEAD_Z[1]]), b = at([slotX(1), READ.y + READ.d / 2, HEAD_Z[1]]); return [a, [b[0] - a[0], b[1] - a[1]]]; })(),
+    layers: Array.from({ length: LAYERS }, (_, i) => at([STACK.x + 2, STACK.y + STACK.d - 2, STACK_BASE + 3.5 + i * LAYER_PITCH + LAYER_H / 2])),
+    bus: at([BUS.x + BUS.w / 2, BUS.y + BUS.d / 2, BUS_H]),
+    panel: [at([PANEL.x, PANEL.y, PANEL_H]), at([PANEL.x + PANEL.w, PANEL.y, PANEL_H])],
+    knob: at([KNOB[0], KNOB[1], KNOB_Z[1]]),
+    gate: GATE_X.map((x) => at([x, GATE_Y, GATE_H + 3.6])),
+  },
+  candH: CAND.h, pinYZ: [TAPE.y + 4, 2.2 + CARR.h],
 };
 
 const live = `
 const D = ${JSON.stringify(DATA)};
+${CALLOUT_JS}
 const LAST = D.steps.length - 1;
 const stage = document.querySelector(".iso-stage");
 const svgEl = stage.querySelector("svg");
@@ -469,6 +483,7 @@ const lnTitle = document.querySelector("[data-ln-title]");
 const lnText = document.querySelector("[data-ln-text]");
 const lnBars = [...document.querySelectorAll("[data-lb]")].sort((a, b) => a.dataset.lb - b.dataset.lb);
 const attnRows = [...document.querySelectorAll("[data-q]")].sort((a, b) => a.dataset.q - b.dataset.q);
+const co = Callouts(stage, D.W, D.H);
 
 let kIdx = 0;
 // the top-k gate: only the k best scores keep their odds
@@ -792,6 +807,48 @@ function place() {
   });
   const text = selected ? D.parts[selected].fact : stepText(step);
   if (readout.textContent !== text) readout.textContent = text;
+  labels(w);
+}
+
+// readable labels: the few things to read at each moment
+function labels(w) {
+  co.begin();
+  const A = D.callAt;
+  // the context, with the empty slot or the word just written
+  const done = step >= 5 && flight > 0.999;
+  // fixed spots in empty corners of the card, in SVG units: the label sits there, the leader finds the part
+  const to = (p, x, y) => ({ at: p, dx: x - p[0], dy: y - p[1] });
+  co.put("ctx", { ...to(A.context, 14, 352), side: "right", strong: step === 0 || done, text: "“" + C.words.join(" ") + " " + (done ? C.cands[winner] + "”" : "___”") });
+  // reading: the head, then the lit layer, then the hand-off to scoring
+  if (step === 1) {
+    if (pinned) { const top = C.attn[query].map((p, j) => [p, j]).filter(([, j]) => j !== query).sort((a, b) => b[0] - a[0])[0];
+      co.put("read", { ...to(iso([D.slots[query], D.attn.y, D.attn.z], D.P), 14, 150), side: "right", strong: true, text: top ? "“" + C.words[query] + "” looks at " + C.words[top[1]] + " · " + Math.round(top[0] * 100) + "%" : "“" + C.words[query] + "” sees only itself" }); }
+    else if (layerPin !== null || (w >= 0 && w < D.layers)) {
+      const i = layerPin !== null ? layerPin : w, v = wave();
+      co.put("read", { at: A.layers[i], dx: -16, dy: 0, side: "left", strong: true, text: "layer " + (i + 1) + " of " + D.layers + (layerPin !== null ? "" : v - i < 0.5 ? " · look back" : " · think") });
+    } else if (w < 0) {
+      const [a, s] = A.head, f = Math.min(4, readAt);
+      co.put("read", { ...to([a[0] + s[0] * f, a[1] + s[1] * f], 14, 150), side: "right", strong: true, text: "read head · " + C.words.length + " tokens" });
+    } else co.put("read", { ...to(A.bus, 14, 150), side: "right", strong: true, text: "summary → scoring" });
+  }
+  // the leading candidates: score, then odds; a staircase above the rack's panel
+  if (step >= 2 && !done) {
+    const val = (i) => (step === 2 ? C.logits[i] : probs[i]);
+    const order = C.cands.map((_, i) => i).sort((a, b) => val(b) - val(a)).slice(0, 3);
+    const [l, r] = A.panel;
+    order.forEach((i, rank) => {
+      const rise = Math.max(0.6, h[i]);
+      const p = iso([D.colX[i], D.colY, D.candZ + rise + D.candH], D.P);
+      const t = rank * 0.22, tx = l[0] + (r[0] - l[0]) * t, ty = l[1] + (r[1] - l[1]) * t - 22;
+      co.put("cand" + rank, { at: p, dx: tx - p[0], dy: ty - p[1], side: "right", minor: rank === 2, strong: rank === 0, text: C.cands[i] + " · " + (step === 2 ? "score " + C.logits[i].toFixed(1) : pct(probs[i])) });
+    });
+  }
+  // the dials that shape the odds
+  if (step === 3 || selected === "temperature") co.put("temp", { at: A.knob, dx: 20, dy: 4, side: "right", text: "temperature · " + tText(D.temps[temp]) });
+  if (step === 3 || selected === "topk" || D.topks[kIdx] < N) co.put("topk", { at: A.gate[kIdx], dx: 8, dy: 28, side: "right", minor: D.topks[kIdx] === N || (step !== 3 && selected !== "topk"), text: D.topks[kIdx] === N ? "top-k · all " + N : "top-" + D.topks[kIdx] + " · only the best " + D.topks[kIdx] });
+  // the draw: where the pin stopped and the word under it
+  if (step >= 4 && !done) co.put("pin", { ...to(iso([D.tape.x + pin * D.tape.len, D.pinYZ[0], D.pinYZ[1]], D.P), D.W - 10, 374), side: "left", strong: true, text: "draw " + u.toFixed(2) + " → " + C.cands[winner] });
+  co.end();
 }
 
 // The idle tour walks the loop: context, read, score, softmax, draw, append, and again.
@@ -846,7 +903,7 @@ stage.addEventListener("click", (event) => {
 });
 
 stage.addEventListener("keydown", (event) => {
-  const keys = { ArrowRight: () => go(step + 1), ArrowDown: () => go(step + 1), ArrowLeft: () => go(step - 1), ArrowUp: () => go(step - 1), Home: () => go(0), End: () => go(LAST), " ": forward, Enter: forward, Escape: () => { hold(); select(null); go(0); }, d: draw, D: draw, c: () => setContext(ctx + 1), C: () => setContext(ctx + 1), k: () => { hold(); setTopK(kIdx + 1); }, l: () => setLayer(layerPin === null ? 0 : (layerPin + 1) % D.layers), L: () => setLayer(layerPin === null ? 0 : (layerPin + 1) % D.layers), K: () => { hold(); setTopK(kIdx + 1); }, a: () => setQuery(pinned ? query + 1 : 1), A: () => setQuery(pinned ? query + 1 : 1), "[": () => { hold(); setTemp(temp - 1); }, "]": () => { hold(); setTemp(temp + 1); }, "-": () => { hold(); setTemp(temp - 1); }, "=": () => { hold(); setTemp(temp + 1); }, "+": () => { hold(); setTemp(temp + 1); } };
+  const keys = { ArrowRight: () => go(step + 1), ArrowDown: () => go(step + 1), ArrowLeft: () => go(step - 1), ArrowUp: () => go(step - 1), Home: () => go(0), End: () => go(LAST), " ": forward, Enter: forward, Escape: () => { hold(); select(null); go(0); }, d: draw, D: draw, c: () => setContext(ctx + 1), C: () => setContext(ctx + 1), k: () => { hold(); setTopK(kIdx + 1); }, s: () => setLayer(layerPin === null ? 0 : (layerPin + 1) % D.layers), S: () => setLayer(layerPin === null ? 0 : (layerPin + 1) % D.layers), K: () => { hold(); setTopK(kIdx + 1); }, a: () => setQuery(pinned ? query + 1 : 1), A: () => setQuery(pinned ? query + 1 : 1), "[": () => { hold(); setTemp(temp - 1); }, "]": () => { hold(); setTemp(temp + 1); }, "-": () => { hold(); setTemp(temp - 1); }, "=": () => { hold(); setTemp(temp + 1); }, "+": () => { hold(); setTemp(temp + 1); } };
   if (!keys[event.key]) return;
   event.preventDefault();
   keys[event.key]();
@@ -880,19 +937,19 @@ place();
 const plateBody = k.plateHtml({
   fig: "Fig 2 · v1",
   title: "Language model · next word",
-  hint: "← → step · D draw · C sentence",
+  hint: "← → step · D draw · C sentence · L labels",
   readout: STEPS[0].say,
   keys: [
     { mark: "lit", label: "The pin: a random number, the only part that chooses" },
     { mark: "raised", label: "Rail, layers, pistons and tape: everything that sets the odds" },
   ],
   caption: `A language model writes one token at a time. It reads the whole context through a stack of layers, one layer after another, and gives every word it knows a score. Softmax turns the scores into odds that add up to 100%, after dividing each score by the temperature. Then it draws: the odds are laid end to end along a tape, a random number picks a point, and the word under that point is appended to the context. The loop repeats for the next token. A top-k gate can first shut out all but the k best words. The scores and attention weights here are toy numbers; the arithmetic is real.`,
-  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Language model. Arrow keys step through how it picks the next word; D draws a word; C changes the sentence; [ and ] change the temperature; K moves the top-k gate; A shows where a token looks; L picks a layer; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="${STEPS[0].say}">${svg}</div>
-<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><button type="button" class="pc-btn pc-context" data-context aria-keyshortcuts="C">Sentence ↻</button><span class="pc-temp"><button type="button" class="pc-btn" data-cooler aria-label="Lower the temperature" aria-keyshortcuts="[">−</button><span data-temp>T 1.0</span><button type="button" class="pc-btn" data-warmer aria-label="Raise the temperature" aria-keyshortcuts="]">+</button></span><button type="button" class="pc-btn" data-topk aria-keyshortcuts="K" aria-label="Top-k gate: change how many words may be drawn">k all</button><button type="button" class="pc-btn" data-draw aria-keyshortcuts="D">Draw</button><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>
+  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Language model. Arrow keys step through how it picks the next word; D draws a word; C changes the sentence; [ and ] change the temperature; K moves the top-k gate; A shows where a token looks; S picks a layer; L shows or hides the labels; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="${STEPS[0].say}">${svg}${calloutLayer(W, H)}</div>
+<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><button type="button" class="pc-btn pc-context" data-context aria-keyshortcuts="C">Sentence ↻</button><span class="pc-temp"><button type="button" class="pc-btn" data-cooler aria-label="Lower the temperature" aria-keyshortcuts="[">−</button><span data-temp>T 1.0</span><button type="button" class="pc-btn" data-warmer aria-label="Raise the temperature" aria-keyshortcuts="]">+</button></span><button type="button" class="pc-btn" data-topk aria-keyshortcuts="K" aria-label="Top-k gate: change how many words may be drawn">k all</button><button type="button" class="pc-btn" data-draw aria-keyshortcuts="D">Draw</button><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>
 <div class="pc-guess"><span class="pc-guess-q">Guess the next word</span><span class="pc-guess-words">${WORDS.map((w, i) => `<button type="button" class="pc-btn" data-guess="${i}">${w}</button>`).join("")}</span><span class="pc-guess-result" data-guess-result></span></div>`,
 });
 
-const ARTICLE_CSS = `
+const ARTICLE_CSS = `${CALLOUT_CSS}
 .iso-stage [data-part]{cursor:pointer}
 .iso-stage[data-focus] [data-part]:not([data-on]) *{stroke:var(--anatomy-faint)!important}
 .iso-stage[data-focus] [data-part]:not([data-on]) .iso-fill{fill:var(--anatomy-paper)!important}
@@ -941,6 +998,8 @@ const ARTICLE_CSS = `
 .pc-dots i[data-on]{background:var(--anatomy-strong);border-color:var(--anatomy-strong)}
 .pc-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .iso-plate{padding-bottom:60px}
+/* the hint (now with L labels) and a long readout no longer fit on one line: the hint sits above */
+.iso-plate-corner[data-corner="hint"]{bottom:18px}
 @media (max-width:600px){.pc-controls{margin-top:8px;padding:0 4px 4px}.pc-context{margin-left:0}.iso-plate{padding-bottom:72px}}
 @media (min-width:700px) and (min-height:860px){.iso-figure{position:sticky;top:0;z-index:2;background:var(--anatomy-page);padding:16px 0 14px;margin-top:-16px;box-shadow:0 1px 0 color-mix(in srgb,var(--anatomy-muted) 30%,transparent)}}
 .pc-nav{max-width:650px;margin:0 auto;padding:24px 16px 0;font:14px/1.4 ui-monospace,Menlo,monospace}
@@ -967,7 +1026,7 @@ const ARTICLE_CSS = `
 `;
 const odds = `<h2>The odds now</h2><p class="tip">Change the temperature with − and + (or [ and ]), slide the top-k gate with K, or change the sentence with C, and watch the spread.</p><ol class="pc-odds">${WORDS.map((w, i) => `<li data-bar="${i}" style="--p:${probs0[i].toFixed(4)}"><span>${w}</span><i></i><b>${Math.round(probs0[i] * 100)}%</b></li>`).join("")}</ol>`;
 const C0 = CONTEXTS[0];
-const layerClose = `<h2>Inside the stack · what each layer adds</h2><p class="tip">Pick a layer (or press L) to hold the bench there. The note is what that layer adds to the last “${C0.words[4]}”, and the bars are the odds if scoring happened right after it: nearly even low down, sharp at the top. Notes and numbers are illustrative.</p>
+const layerClose = `<h2>Inside the stack · what each layer adds</h2><p class="tip">Pick a layer (or press S) to hold the bench there. The note is what that layer adds to the last “${C0.words[4]}”, and the bars are the odds if scoring happened right after it: nearly even low down, sharp at the top. Notes and numbers are illustrative.</p>
 <div class="pc-layers"><div class="pc-layer-pick" role="group" aria-label="Pick a layer">${Array.from({ length: LAYERS }, (_, i) => `<button type="button" class="pc-btn" data-lp="${i}"${i === LAYERS - 1 ? " data-on" : ""}>${i + 1}</button>`).join("")}</div>
 <div class="pc-layer-note"><b data-ln-title>Layer ${LAYERS} of ${LAYERS} · top</b><p data-ln-text>${C0.notes[LAYERS - 1]}</p><ol class="pc-odds">${C0.cands.map((w, i) => `<li data-lb="${i}" style="--p:${probs0[i].toFixed(4)}"><span>${w}</span><i></i><b>${Math.round(probs0[i] * 100)}%</b></li>`).join("")}</ol></div></div>`;
 const attnTable = `<h2>Inside a layer · attention</h2><p class="tip">Each row is one token looking back at the tokens before it; the numbers are how much it draws on each (a row adds to 100). Nothing looks ahead. Click a row (or press A) to light its threads on the bench.</p>
