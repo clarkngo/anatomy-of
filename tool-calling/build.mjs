@@ -12,6 +12,7 @@
 // written by hand to show one behaviour each (a good call, a vague description that picks the wrong
 // tool, a missing required argument, a question that needs no tool). Nothing is a live model.
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 // ---------- the script ----------
 const TOOLS = [
@@ -362,10 +363,22 @@ const DATA = {
   callRun: CALL_RUN, callCab: CALL_CAB, resCab: RES_CAB, resDesk: RES_DESK, ansRun: ANS_RUN, ansUser: ANS_USER, slot: SLOT_PT,
   dial: DIAL, knobR: KNOB_R, knobZ: KNOB_Z[1], stops: STOP_A,
   drawerOf: DRAWER_OF, drawerZ: DRAWER_Z, drawerOut: DRAWER_OUT, front: drawerFront(0),
+  // anchors for the readable labels, in SVG units
+  W, H,
+  callAt: {
+    booth: at([BOOTH.x + 40, BOOTH.y + 12, BOOTH_H]),
+    dial: at([DIAL[0], DIAL[1], KNOB_Z[1]]),
+    desk: at([DESK.x + DESK.w - 14, DESK.y + DESK.d - 5, DESK_H]),
+    cab: at([CAB.x + CAB.w, CAB.y + CAB.d * 0.35, CAB_H * 0.6]),
+    // fixed spots in the figure's empty margins for the labels of moving slips: [x, y] of the leader's end
+    callBox: [622, 104], resBox: [628, 40], runBox: [470, 366], ansBox: [8, 372],
+    drawer: DRAWER_Z.map(([z0, z1]) => at([CAB.x + 8, CAB.y + CAB.d + 1.6 + DRAWER_OUT, (z0 + z1) / 2])),
+  },
 };
 
 const live = `
 const D = ${JSON.stringify(DATA)};
+${CALLOUT_JS}
 const LAST = D.steps.length - 1;
 const stage = ROOT.querySelector(".iso-stage");
 const readout = ROOT.querySelector("[data-readout]");
@@ -394,6 +407,8 @@ const runLampEl = stage.querySelector("[data-runlamp] .iso-solid");
 const drawers = sorted("[data-drawer]", "drawer");
 const drawerBodies = sorted("[data-drawerbody]", "drawerbody");
 const groups = [...stage.querySelectorAll("[data-part]")];
+const co = Callouts(stage, D.W, D.H);
+const P3 = (p) => iso(p, D.P);
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -585,8 +600,31 @@ function place() {
   // lamps: the model works while choosing, writing a call and writing the answer; the cabinet while running
   setLit(thinkEl, step === 2 || (step === 3 && t) || (step === 6 && ans < 0.95));
   setLit(runLampEl, t && step === 4);
+  labels(o, t, { qp: viaSlot(D.qHome, D.qDesk, clamp01(decl * 1.3 - 0.3)), cp, rp, ap, row });
   const text = selected ? D.parts[selected].fact : stepText(step);
   if (readout.textContent !== text) readout.textContent = text;
+}
+
+// readable labels: the question, the choice, the call, the result and the answer, each while it matters.
+// The current step's label is strong; the earlier ones stay on wide screens and are hidden on phones (minor).
+// a label whose leader ends at a fixed spot in the margin, while its anchor follows a moving slip
+const toBox = (a, b, side, o = {}) => ({ ...o, at: a, dx: b[0] - a[0], dy: b[1] - a[1], side });
+function labels(o, t, { qp, cp, rp, ap, row }) {
+  const name = t ? D.tools[o.tool].name : "";
+  co.begin();
+  co.put("q", { at: P3([qp[0], qp[1], qp[2] + 1]), dx: -22, dy: step >= 1 ? -18 : 20, side: "left", text: "“" + D.questions[qi].q + "”", strong: step <= 1, minor: step > 1 });
+  if (step <= 1) co.put("rack", { at: P3([D.rack[0][0] - 10, D.rack[0][1], D.rack[0][2] + 1]), dx: -16, dy: 22, side: "left", text: "3 tools declared", minor: true });
+  if (step >= 2) {
+    if (t) co.put("tool", { at: P3([D.desk[o.tool][0], D.desk[o.tool][1] - 4, D.desk[o.tool][2] + 1]), dx: -16, dy: -26, side: "left", text: "chose " + (o.tool + 1) + " · " + name, strong: step === 2, minor: step !== 2 });
+    else co.put("tool", toBox(D.callAt.dial, D.callAt.callBox, "left", { text: "TXT · no tool needed", strong: step === 2, minor: step !== 2 }));
+  }
+  if (t && step >= 3 && step <= 4) co.put("call", toBox(P3([cp[0], cp[1], cp[2] + 1]), D.callAt.callBox, "left", { text: "tool_use · " + name + " " + short(json(o.input), 30), strong: step === 3, minor: step !== 3 }));
+  if (t && step === 4) co.put("run", { ...toBox(D.callAt.drawer[row], D.callAt.runBox, "right"), text: "app runs " + name + "()", strong: true });
+  if (t && step >= 5) co.put("res", toBox(P3([rp[0], rp[1], rp[2] + 1]), D.callAt.resBox, "left", { text: "tool_result · " + short(json(o.result), 36), strong: step === 5, minor: step !== 5 }));
+  if (step >= 6) co.put("ans", toBox(P3([ap[0], ap[1], ap[2] + 1]), D.callAt.ansBox, "right", { text: "“" + short(o.answer, 52) + "”", strong: true }));
+  co.put("model", { at: D.callAt.booth, dx: 10, dy: -22, side: "left", text: "model · writes only", minor: true });
+  co.put("app", { at: D.callAt.cab, dx: 34, dy: 4, side: "right", text: "app · runs code", minor: true });
+  co.end();
 }
 
 // the idle tour: each question, then the failures the controls show
@@ -662,19 +700,22 @@ place();
 const plateBody = k.plateHtml({
   fig: "Fig 8",
   title: "Tool calling · one call",
-  hint: "← → step · Q question · V vague · R required · F expand",
+  hint: "← → step · Q question · V vague · R required · L labels · F expand",
   readout: STEPS[0].say,
   keys: [
     { mark: "lit", label: "The card the model chose, and the lamp of whoever is working" },
     { mark: "raised", label: "The wall: only paper (JSON and text) crosses it" },
   ],
   caption: "One tool call. The app declares three tools (name, description, JSON schema) and sends them with the question. The model chooses one and writes a structured call instead of text; the app, not the model, runs the function and sends the result back as a tool result; the model writes the answer from it. The questions, choices and results are scripted toy examples, one behaviour each, not a live model. Real models also weigh names, examples and earlier turns.",
-  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Tool calling. Arrow keys step through one call; Q asks the next question; V switches the tool descriptions between clear and vague; R makes order_id required or optional; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="${STEPS[0].say}">${svg}</div>
-<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><button type="button" class="pc-btn pc-right" data-ask aria-keyshortcuts="Q">Next question</button><button type="button" class="pc-btn" data-vague aria-pressed="false" aria-keyshortcuts="V" aria-label="Tool descriptions: clear or vague">descriptions <span>clear</span></button><button type="button" class="pc-btn" data-required aria-pressed="false" aria-keyshortcuts="R" aria-label="order_id: required or optional">order_id <span>required</span></button><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
+  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Tool calling. Arrow keys step through one call; Q asks the next question; V switches the tool descriptions between clear and vague; R makes order_id required or optional; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="${STEPS[0].say}">${svg}${calloutLayer(W, H)}</div>
+<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><button type="button" class="pc-btn pc-right" data-ask aria-keyshortcuts="Q">Next question</button><button type="button" class="pc-btn" data-vague aria-pressed="false" aria-keyshortcuts="V" aria-label="Tool descriptions: clear or vague">descriptions <span>clear</span></button><button type="button" class="pc-btn" data-required aria-pressed="false" aria-keyshortcuts="R" aria-label="order_id: required or optional">order_id <span>required</span></button><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
 });
 
 const extra = `<h4 style="margin:6px 0 0">What happened</h4><p class="pc-why" data-why aria-live="polite"></p><h4 style="margin:14px 0 0">The same exchange as messages</h4><p class="tip">Shaped like the Claude Messages API; other model APIs use similar fields under different names. The step you are on is marked; later messages are greyed.</p><div class="pc-log" data-log></div>`;
-const CSS = `
+const CSS = `${CALLOUT_CSS}
+.anatomy-embed .iso-plate{padding-bottom:58px}
+.anatomy-embed .iso-plate-corner[data-corner="readout"]{bottom:18px}
+@media (max-width:600px){.anatomy-embed .iso-plate{padding-bottom:50px}.anatomy-embed .iso-plate-corner[data-corner="readout"]{bottom:0;left:0;white-space:normal;text-align:right;line-height:1.35}}
 .anatomy-embed [data-think] .iso-solid[data-lit]>.iso-fill,.anatomy-embed [data-think] .iso-solid[data-lit]>.iso-top,.anatomy-embed [data-think] .iso-solid[data-lit]>.iso-shade,
 .anatomy-embed [data-runlamp] .iso-solid[data-lit]>.iso-fill,.anatomy-embed [data-runlamp] .iso-solid[data-lit]>.iso-top,.anatomy-embed [data-runlamp] .iso-solid[data-lit]>.iso-shade{fill:var(--anatomy-lit)}
 .anatomy-embed [data-think] .iso-solid>*,.anatomy-embed [data-runlamp] .iso-solid>*{transition:fill .3s}
