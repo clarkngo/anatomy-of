@@ -13,6 +13,7 @@
 // DeviceNotRegistered. The links, the 200 and the body are the lecture's own; the scenarios are
 // the Module 4 simulator's.
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 // ---------- the model ----------
 const LINKS = [
@@ -328,9 +329,23 @@ const DATA = {
   hide: [PLAT, EXPO, BACK].map(({ x, y, w, d }) => ({ x, y, w, d })),
   slipOut: SLIP.w - 2,
   parts: Object.fromEntries(PARTS.map(({ id, step, fact }) => [id, { step, fact }])),
+  // where the readable labels point: each switch's hinge post, the job lamp, the token drawer, the
+  // meter, the slip's printed end (once it is out), Expo's beacon, the relays and the phone's banner
+  W, H,
+  callAt: {
+    sw: SW.map((s) => at([s.at[0], s.at[1], SW_H + 1.6])),
+    worker: at([WORKER.x + WORKER.w - 7, WORKER.y + 7, WORKER_H + 1.2]),
+    drawer: at([DRAWER.x + DRAWER.w / 2, DRAWER.y + DRAWER.d / 2, BACK_H + 1.1]),
+    dial: at([DIAL[0], DIAL[1] - DIAL_R * 0.5, BACK_H + 1]),
+    slip: at([BACK.x + BACK.w + SLIP.w - 6, SLIP.y, 5.8]),
+    expo: at([MAST[0], MAST[1], MAST_H + 2]),
+    plat: at([PLAT.x + 12, PLAT.y + 25, PLAT_H + 1.4]),
+    banner: at([BANNER.x + BANNER.w / 2, BANNER.y + BANNER.d / 2, CRADLE_H + PHONE_H + 0.9]),
+  },
 };
 
 const live = `
+${CALLOUT_JS}
 const D = ${JSON.stringify(DATA)};
 const LAST = D.steps.length - 1;
 const stage = ROOT.querySelector(".iso-stage");
@@ -357,6 +372,7 @@ const beacon = stage.querySelector("[data-beacon]");
 const relays = [...stage.querySelectorAll("[data-relay]")];
 const bannerEl = stage.querySelector("[data-banner]");
 const groups = [...stage.querySelectorAll("[data-part]")];
+const co = Callouts(stage, D.W, D.H);
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const shift = (dx, dy, dz) => [D.EX[0] * dx + D.EY[0] * dy + D.EZ[0] * dz, D.EX[1] * dx + D.EY[1] * dy + D.EZ[1] * dz];
@@ -534,6 +550,33 @@ function place() {
   setT(bannerEl, shift(0, 0, (1 - ease(bannerOn)) * 6));
   const text = selected ? D.parts[selected].fact : stepText(step);
   if (readout.textContent !== text) readout.textContent = text;
+  labels(o);
+}
+// the readable labels, placed in the margins round the bench (dx, dy reach from the part to its spot);
+// on a phone the labels are about twice as big against the drawing, so they get shorter words and
+// their own spots
+function labels(o) {
+  const A = D.callAt, n = stage.clientWidth < 520;
+  const to = (p, wide, narrow) => { const [x, y] = n ? narrow : wide; return { at: p, dx: x - p[0], dy: y - p[1] }; };
+  const pick = (wide, narrow) => (n ? narrow : wide);
+  // a link shows its result once the signal has reached it; before that, its name, or "open" if broken
+  const ahead = (i, name, short) => (step < i ? { text: open[i] ? pick(name + " · open", i + 1 + " open") : pick(name, short), strong: open[i] } : null);
+  co.begin();
+  co.put("sw0", { ...to(A.sw[0], [182, 68], [150, 90]), side: "left", strong: open[0], text: pick("1 permission · ", "1 ") + (open[0] ? "denied" : "granted") });
+  co.put("sw1", { ...to(A.sw[1], [176, 44], [190, 54]), side: "left", strong: open[1], text: o.hasToken ? pick("2 push token · issued", "2 token") : pick("2 push token · none", "2 no token"), ...ahead(1, "2 push token", "2 token") });
+  const reg = o.registered ? "stored" : open[2] && o.hasToken ? "not sent" : pick("nothing to send", "–");
+  co.put("sw2", { ...to(A.sw[2], [300, 300], [320, 318]), side: "left", strong: open[2], text: pick("3 /register-device · ", "3 ") + reg, ...ahead(2, "3 /register-device", "3 register") });
+  co.put("sw3", { ...to(A.sw[3], [250, 20], [250, 18]), side: "left", strong: open[3], text: open[3] ? pick("4 device_id · missing", "4 no device_id") : pick("4 device_id · set", "4 device_id"), ...ahead(3, "4 device_id", "4 device_id") });
+  co.put("worker", { ...to(A.worker, [400, 16], [400, 16]), side: "right", text: "worker · job " + (step >= 3 ? "finished" : "started"), minor: n || step < 3 });
+  if (o.tokenOnFile === "old" || (o.tokenOnFile === "new" && step >= 2)) co.put("drawer", { ...to(A.drawer, [440, 40], [400, 18]), side: "right", strong: o.tokenOnFile === "old", minor: o.tokenOnFile === "new", text: pick("push_tokens · ", "") + o.tokenOnFile + " token" });
+  if (meter > 0.5) co.put("dial", { ...to(A.dial, [480, 64], [470, 56]), side: "right", text: pick("status · HTTP 200", "HTTP 200") });
+  co.put("expo", { ...to(A.expo, [510, 88], [510, 88]), side: "right", text: "Expo push service", minor: true });
+  if (slipOut > 0.5) co.put("slip", { ...to(A.slip, [450, 318], [400, 330]), side: "right", strong: !o.delivered, text: o.delivered ? pick('body · "status": "ok"', 'body: "ok"') : pick("body · DeviceNotRegistered", "DeviceNotRegistered") });
+  co.put("plat", { ...to(A.plat, [470, 346], [470, 346]), side: "right", text: "Apple APNs · Google FCM", minor: true });
+  const ph = to(A.banner, [190, 256], [190, 262]);
+  if (step >= 5) co.put("banner", { ...ph, side: "left", strong: true, text: o.delivered ? (bannerOn > 0.5 ? pick("banner · Document ready", "Document ready") : pick("banner · on its way", "on its way")) : pick("phone · no banner", "no banner") });
+  else co.put("banner", { ...ph, side: "left", text: "phone · Expo Go", minor: true });
+  co.end();
 }
 function meterPath(frac) {
   const from = ${DIAL_FROM}, span = ${DIAL_SPAN}, a = from + span * frac, dx = ${DIAL[0]}, dy = ${DIAL[1]}, r = ${DIAL_R - 1.4};
@@ -613,18 +656,18 @@ const first = LINKS[0].ok;
 const plateBody = k.plateHtml({
   fig: "Fig 7",
   title: "Push notification · a chain that fails silently",
-  hint: "← → step · 1–4 break a link · S scenario · F expand",
+  hint: "← → step · 1–4 break a link · S scenario · L labels · F expand",
   readout: first,
   keys: [
     { mark: "lit", label: "The signal, and what it reaches: token, job, meter, banner" },
     { mark: "raised", label: "Knife switches: open one to break that link" },
   ],
   caption: "The six links from the lecture, in order. Steps 1–3 run once, when the app registers; steps 4–6 run when a job finishes. Break any link (click a switch, or press 1 to 4) and the notification never comes, but nothing errors: the job still shows finished, and when the backend sends with an old token, Expo still answers HTTP 200. Only the response body says DeviceNotRegistered. The scenarios are the Module 4 simulator's.",
-  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Push notification chain. Arrow keys step through the six links; 1 to 4 open or close a link's switch; S moves to the next scenario; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="${first}">${svg}</div>
-<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><button type="button" class="pc-btn pc-right" data-scenario aria-keyshortcuts="S" aria-label="Next scenario">Scenario 1/${SCENARIOS.length}</button><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
+  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Push notification chain. Arrow keys step through the six links; 1 to 4 open or close a link's switch; S moves to the next scenario; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="${first}">${svg}${calloutLayer(W, H)}</div>
+<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><button type="button" class="pc-btn pc-right" data-scenario aria-keyshortcuts="S" aria-label="Next scenario">Scenario 1/${SCENARIOS.length}</button><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
 });
 
-const CSS = `
+const CSS = `${CALLOUT_CSS}
 .anatomy-embed .pc-evidence{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:4px;font:12px var(--anatomy-mono);color:var(--text)}
 .anatomy-embed .pc-evidence li{display:grid;grid-template-columns:22px 1fr;gap:6px;padding:0;margin:0;border:0}
 .anatomy-embed .pc-evidence li span{text-align:center;color:var(--muted)}
