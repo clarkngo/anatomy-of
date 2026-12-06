@@ -13,6 +13,7 @@
 // append-only context, one model call per step, stop on a final answer or at max_steps, and when the
 // context outgrows the window the oldest message after the system prompt is dropped first.
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 // ---------- the model (toy, scripted) ----------
 const WINDOW = 800, MAX0 = 8, MAX_TOP = 14, PER_TOK = 1 / 20; // sheet thickness: 20 tokens per unit
@@ -412,11 +413,24 @@ const DATA = {
   stops: TOOLS.map((t) => t.stop), toolIds: TOOLS.map((t) => t.id),
   gate: GATE, pivot: PIVOT, blade: BLADE, wheel: WHEEL, modelH: MODEL_H, dial: DIAL,
   parts: Object.fromEntries(PARTS.map(({ id, phase, fact }) => [id, { phase, fact }])),
+  // anchors for the readable labels, in SVG units
+  W, H,
+  callAt: {
+    step: at([MODEL.x + 8, MODEL.y + 37.5, MODEL_H]),
+    card: at([X0, BY, BASE_H + CARD.h]),
+    tools: TOOLS.map((t) => at([t.plan.x + t.plan.w / 2, t.plan.y + 8, TOOL_H])),
+    answer: at([ANSWER.x + ANSWER.w / 2, ANSWER.y + ANSWER.d / 2, BASE_H]),
+    gate: at([GATE_X, BY, GATE.up + GATE.h + 5.2]),
+    dial: at([DIAL.x, DIAL.y, 5.6]),
+    meter: at([METER.x + 8, METER.y + 11.5, METER_H + 0.5]),
+  },
 };
 
 const live = `
 const D = ${JSON.stringify(DATA)};
+${CALLOUT_JS}
 const stage = ROOT.querySelector(".iso-stage");
+const co = Callouts(stage, D.W, D.H), callLayer = stage.querySelector(".iso-callouts");
 const readout = ROOT.querySelector("[data-readout]");
 const liveText = ROOT.querySelector("[data-live]");
 const prev = ROOT.querySelector("[data-prev]");
@@ -681,8 +695,8 @@ function place() {
   setO(cardEl, goals().card && !landed ? appear : 0);
   setO(tagEl, tagOn);
   // the reading arm's rod drops onto the top sheet
-  const live = p.ctx.filter((m) => !m.out && !(p.k === "append" && !landed && m.id === "s" + p.s));
-  const top = D.trayH + tokOf(live) * D.perTok;
+  const onStack = p.ctx.filter((m) => !m.out && !(p.k === "append" && !landed && m.id === "s" + p.s));
+  const top = D.trayH + tokOf(onStack) * D.perTok;
   const bottom = D.rod.up + (top + 0.05 - D.rod.up) * ease(rod);
   const key = bottom.toFixed(2);
   if (rodEl._k !== key) { rodEl._k = key; rodEl.innerHTML = solidSvg(cylinder(D.read.x, D.read.y, D.rod.r, bottom + 1, D.armZ - bottom - 1, D.P, 14), { tone: "mid" }) + solidSvg(cylinder(D.read.x, D.read.y, D.rod.foot, bottom, 1, D.P, 20), { tone: "hi", lit: rod > 0.9 }); }
@@ -711,6 +725,37 @@ function place() {
   if (dialEl._k !== dk) { dialEl._k = dk; dialEl.innerHTML = lineSvg(dialPointer(dialV), { tone: "hi" }); }
   const text = selected ? D.parts[selected].fact : phaseText(p);
   if (readout.textContent !== text) readout.textContent = text;
+  labels(p, landed);
+}
+// readable labels: the step, the context and the goal on it, the action, the tool's result, and how the loop ends
+const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+function labels(p, landed) {
+  co.begin();
+  // phones get the short form of each label
+  const small = callLayer.clientWidth < 520;
+  const m = maxSteps, live = p.ctx.filter((x) => !x.out), tok = tokOf(p.ctx), w = tok + " / " + D.window + " tok";
+  co.put("step", { at: D.callAt.step, dx: -30, dy: -34, side: "left", text: "step " + p.s + " of " + m, strong: p.k === "halt" });
+  // the context's weight, read off the token meter; on an append or an overflow, that event leads
+  const gone = p.k === "overflow" ? (p.dropped.id === "goal" ? "the goal" : p.dropped.who) : "";
+  const ctxText = p.k === "overflow" ? (small ? "over " + D.window + " · dropped " + gone : "over " + D.window + " tok · dropped " + gone)
+    : p.k === "append" && landed ? (small ? "appended · " + w : "result appended · " + w)
+    : small ? live.length + " messages · " + w : (p.k === "read" ? "model reads all " : "context · ") + live.length + " messages · " + w;
+  co.put("ctx", { at: D.callAt.meter, dx: -26, dy: 56, side: "left", text: ctxText, strong: p.k === "overflow" || (p.k === "append" && landed) });
+  // the goal sheet on the stack; once it is pushed out of the window, the model has lost it
+  const g = p.ctx.find((x) => x.id === "goal"), gs = sheets.get("goal");
+  if (g && gs) {
+    const gAt = iso([D.sheet.x + 3, D.sheet.y + D.sheet.d, gs.z + (g.tok * D.perTok) / 2], D.P);
+    co.put("goal", g.out ? { at: gAt, dx: -110, dy: 118, side: "right", text: small ? "goal dropped" : "goal dropped · the model can't see it", strong: true } : { at: gAt, dx: -110, dy: 118, side: "right", text: D.goal.label.replace("GOAL · ", "goal: "), minor: true });
+  }
+  // the action card, where it leaves the model
+  if (p.k === "act") co.put("act", { at: D.callAt.card, dx: 14, dy: -62, side: "right", text: p.a.final ? (small ? "FINAL" : "FINAL: Yes, about 64 °F") : (small ? "" : "tool call: ") + p.a.call, strong: true });
+  // the tool's result, once the card is at the tool
+  if ((p.k === "run" || p.k === "append") && p.a && p.a.tool) co.put("tool", { at: D.callAt.tools[D.toolIds.indexOf(p.a.tool)], ...(p.a.tool === "calc" ? { dx: -12, dy: -84, side: "left" } : { dx: 12, dy: -46, side: "right" }), text: p.a.tool + " → " + (small ? p.a.short : clip(p.a.result, 30)), strong: true });
+  // how the loop ends: an answer, or the halt gate
+  if (p.k === "route" || p.k === "done") co.put("answer", { at: D.callAt.answer, dx: 60, dy: -118, side: "right", text: p.k === "done" ? (small ? "answer: ~64 °F" : "answer: “Yes, about 64 °F, light rain.”") : small ? "FINAL → stop" : "FINAL → answer tray · loop stops", strong: true });
+  if (p.k === "halt") co.put("halt", { at: D.callAt.gate, dx: 34, dy: -58, side: "right", text: small ? "halted · no answer" : "halted at max_steps " + m + " · no answer", strong: true });
+  co.put("dial", { at: D.callAt.dial, dx: 22, dy: 24, side: "right", text: "max_steps " + m, minor: true });
+  co.end();
 }
 function bladeRing(angle) {
   const [px, py] = D.pivot, c = Math.cos(angle), s = Math.sin(angle), t = D.blade.t, n = [-s, c];
@@ -791,18 +836,22 @@ const first = `step 1/${MAX0} · reads 2 messages, ${SYSTEM.tok + GOAL.tok} tok`
 const plateBody = k.plateHtml({
   fig: "Fig 9",
   title: "Agentic loop · read, act, run, append",
-  hint: "← → step · 1 2 3 task · [ ] max_steps · F expand",
+  hint: "← → step · 1 2 3 task · [ ] max_steps · L labels · F expand",
   readout: first,
   keys: [
     { mark: "lit", label: "The action card the model writes each step" },
     { mark: "raised", label: "Context stack: one sheet per message, as thick as its tokens" },
   ],
   caption: `A toy agent on a toy task. The tools, their results and the model's moves are scripted, and the token counts are round numbers picked to add up easily (20 tokens to a unit of sheet thickness, an 800-token window). What is real is the shape of the loop: the context only grows, the model re-reads all of it every step, the loop stops on a final answer or at max_steps, and when the context outgrows the window the oldest message after the system prompt is dropped. Real agents often summarise old steps or keep the goal pinned instead.`,
-  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Agentic loop. Arrow keys step through the loop; 1, 2 and 3 pick a task; [ and ] change max_steps; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" aria-valuetext="${first}">${svg}</div>
-<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-group" role="group" aria-label="Task">${TASKS.map((t, i) => `<button type="button" class="pc-btn" data-task aria-pressed="${i === 0}" aria-keyshortcuts="${i + 1}">${t.name}</button>`).join("")}</span><span class="pc-group pc-right"><button type="button" class="pc-btn" data-fewer aria-label="Lower max_steps" aria-keyshortcuts="[">−</button><span data-m data-value>max_steps ${MAX0}</span><button type="button" class="pc-btn" data-more aria-label="Raise max_steps" aria-keyshortcuts="]">+</button></span><button type="button" class="pc-btn pc-next" data-next><span>Act</span> →</button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
+  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Agentic loop. Arrow keys step through the loop; 1, 2 and 3 pick a task; [ and ] change max_steps; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" aria-valuetext="${first}">${svg}${calloutLayer(W, H)}</div>
+<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-group" role="group" aria-label="Task">${TASKS.map((t, i) => `<button type="button" class="pc-btn" data-task aria-pressed="${i === 0}" aria-keyshortcuts="${i + 1}">${t.name}</button>`).join("")}</span><span class="pc-group pc-right"><button type="button" class="pc-btn" data-fewer aria-label="Lower max_steps" aria-keyshortcuts="[">−</button><span data-m data-value>max_steps ${MAX0}</span><button type="button" class="pc-btn" data-more aria-label="Raise max_steps" aria-keyshortcuts="]">+</button></span><button type="button" class="pc-btn pc-next" data-next><span>Act</span> →</button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
 });
 
-const logCss = `
+const logCss = `${CALLOUT_CSS}
+/* the hint (now with L labels) and a long readout no longer fit on one line: the readout sits above */
+.anatomy-embed .iso-plate{padding-bottom:58px}
+.anatomy-embed .iso-plate-corner[data-corner="readout"]{bottom:18px}
+@media (max-width:600px){.anatomy-embed .iso-plate{padding-bottom:50px}.anatomy-embed .iso-plate-corner[data-corner="readout"]{bottom:0;left:0;white-space:normal;text-align:right;line-height:1.35}}
 .anatomy-embed .al-log{list-style:none;margin:6px 0 0;padding:0;font:12px/1.45 var(--anatomy-mono);display:grid;gap:2px}
 .anatomy-embed .al-log li{display:grid;grid-template-columns:62px 34px 1fr;gap:8px;padding:4px 6px;border-radius:4px;color:var(--text)}
 .anatomy-embed .al-log li span{color:var(--muted)}
