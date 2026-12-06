@@ -15,6 +15,7 @@
 // hand-written outputs and scripted judge scores. The exact and rule graders are real code.
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
 import { CARDS, TABLE, RUBRIC, SHIP, TINY, ruleText } from "./model.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 const N = CARDS.length;
 
@@ -414,9 +415,25 @@ const DATA = {
   headGap: HEAD_GAP, drop: DROP, rodZ: ROD_Z, carriageZ: CARRIAGE_Z, pivot: PIVOT, blade: BLADE, rampPush: 12,
   dial: DIAL, dialZ: DIAL_Z + 0.02, th0: TH0, span: SPAN,
   parts: Object.fromEntries(PARTS.map(({ id, fact }) => [id, fact])),
+  W, H,
+  // where the readable labels point, in world coordinates (the live ones are worked out per frame)
+  callAt: {
+    set: [MAG_X - 6, LY - 7.4, LZ + MPOST_H + 2.2],
+    prompt: [CART.x + 4, CART.y + CART.d / 2, SUT_H + CART_H],
+    card: [GX + 7, LY + 2, LZ + CARD.h],
+    head: [GX, LY + 3.2, FOOT_Z + 5],
+    board: [BOARD.x + 4, ROWS[0].y - 3, BOARD_H],
+    delta: [BOARD.x + 18, DELTA_Y, BOARD_H],
+    lamp: [LAMP_X, LAMPS[2].y, CONSOLE_H + 1.2],
+    pass: [PASS_AT[0] + 8, PASS_AT[1] + 6, TRAY_H],
+    fail: [FAIL_AT[0] - 8, FAIL_AT[1] + 6, TRAY_H],
+  },
+  colX0: COL_X(0), colStep: COL_X(1) - COL_X(0), deltaY: DELTA_Y, boardZ: BOARD_H,
+  qs: CARDS.map((c) => c.q),
 };
 
 const live = `
+${CALLOUT_JS}
 const D = ${JSON.stringify(DATA)};
 const stage = ROOT.querySelector(".iso-stage");
 const readout = ROOT.querySelector("[data-readout]");
@@ -445,6 +462,9 @@ const lampEls = qa("[data-lamp]").sort((a, b) => a.dataset.lamp - b.dataset.lamp
 const busyEl = q("[data-busy]"), ramEl = q("[data-ram]"), cartEl = q("[data-cart]"), versionEl = q("[data-version]");
 const carriageEl = q("[data-carriage]"), bladeEl = q("[data-blade]"), needleEl = q("[data-needle]"), bandEl = q("[data-band]");
 const judgeLamp = q("[data-judge-lamp]");
+const co = Callouts(stage, D.W, D.H);
+const P3 = (p) => iso(p, D.P);
+const short = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
 const btn = (s) => ROOT.querySelector(s);
 const buttons = { v1: btn('[data-set-prompt="v1"]'), v2: btn('[data-set-prompt="v2"]'), exact: btn('[data-set-grader="exact"]'), rule: btn('[data-set-grader="rule"]'), judge: btn('[data-set-grader="judge"]'), n4: btn('[data-set-n="4"]'), n12: btn('[data-set-n="12"]'), noisy: btn("[data-noisy]"), again: btn("[data-again]") };
 
@@ -704,6 +724,46 @@ function place() {
   // the list under the figure follows the card under the grader
   const current = running ? rows.findIndex((r, i) => { const tau = t - i * GAP; return tau >= T2 && tau < T5; }) : -1;
   cardItems.forEach((li, i) => li.toggleAttribute("data-now", i === current));
+  labels(rows, finished, doneCards, current, inPass, inFail);
+}
+// readable labels: the card under the grader and its verdict, the prompt, the rate against the ship line
+function labels(rows, finished, doneCards, current, inPass, inFail) {
+  const A = D.callAt;
+  // to(anchor, world point): the dx, dy that put the label's end at that point of the bench
+  const to = (a, w) => { const p = P3(w); return { at: a, dx: p[0] - a[0], dy: p[1] - a[1] }; };
+  // off(anchor, x, y): the label's end at a fixed offset from the dial's centre, so it holds still as the needle moves
+  const dc = P3([D.dial.x, D.dial.y, D.dialZ]);
+  const off = (a, x, y) => ({ at: a, dx: dc[0] + x - a[0], dy: dc[1] + y - a[1] });
+  // on a phone the labels are wide for the drawing: the board's and the dial's go in a column under the plate
+  const narrow = stage.clientWidth < 520;
+  const below = (a, row) => ({ at: a, dx: 10 - a[0], dy: 318 + row * 40 - a[1], side: "right" });
+  co.begin();
+  co.put("prompt", { at: P3(A.prompt), dx: 50, dy: -26, side: "right", text: "prompt " + s.prompt + (s.prompt === "v1" ? " · in production" : " · candidate") });
+  co.put("set", { at: P3(A.set), dx: -14, dy: -12, side: "left", text: "golden set · " + s.n + " cards", minor: true });
+  if (current >= 0) {
+    co.put("card", { ...(narrow ? below(P3(A.card), -1) : { at: P3(A.card), dx: 42, dy: -8, side: "right" }), text: "#" + String(current + 1).padStart(2, "0") + " “" + short(D.qs[current], narrow ? 15 : 28) + "”", strong: true });
+    const tau = t - current * GAP, r = rows[current];
+    co.put("head", { at: P3(A.head), dx: 48, dy: -34, side: "right", text: NAMES[s.grader] + (s.grader === "judge" && s.noisy ? " (noisy)" : "") + (tau >= TV ? (r.pass ? " → pass ✓" : " → fail ✗") : " → …") });
+  } else {
+    co.put("head", { at: P3(A.head), dx: 48, dy: -34, side: "right", text: "grader · " + NAMES[s.grader] + (s.grader === "judge" && s.noisy ? " (noisy)" : "") });
+  }
+  // the dial: the needle tip carries the rate; finished, the 95% range too
+  const [sx, sy] = dirOf(needle), tip = P3([D.dial.x + sx * (D.dial.r - 4), D.dial.y + sy * (D.dial.r - 4), D.dialZ]);
+  const graded = rows.filter((r, i) => t - i * GAP >= TV), passed = graded.filter((r) => r.pass).length;
+  co.put("rate", { ...(narrow ? below(tip, 1) : { ...off(tip, -56, 40), side: "left" }), strong: finished, text: finished ? pct(result.rate) + " pass · 95% range " + pct(result.band[0]) + "–" + pct(result.band[1]) : "so far " + passed + "/" + graded.length + " pass" });
+  const why = [result.rate < D.ship ? "under 80%" : "", result.regressed ? result.regressed + " regressed" : ""].filter(Boolean).join(", ");
+  co.put("ship", { ...(narrow ? below(P3(A.lamp), 2) : { ...off(P3(A.lamp), 25.5, 70), side: "left" }), strong: finished, text: finished ? (result.ship ? "SHIP · ≥ 80%, 0 regressed" : "HOLD · " + why) : "SHIP: ≥ 80%, 0 regressed" });
+  // the v1 -> v2 row: pinned to the first regression flag once one is up
+  if (s.prompt === "v2") {
+    const first = rows.findIndex((r, i) => r.regressed && t - i * GAP >= TV);
+    const nReg = rows.filter((r, i) => r.regressed && t - i * GAP >= TV).length;
+    const at = first >= 0 ? P3([D.colX0 + first * D.colStep, D.deltaY, D.boardZ + 4.2]) : P3(A.delta);
+    co.put("delta", { ...(narrow ? below(at, 0) : { ...to(at, [-80, 34, 0]), side: "left" }), text: nReg ? "▲ " + nReg + " regressed vs v1" : "0 regressed vs v1" });
+  }
+  co.put("board", { at: P3(A.board), dx: -14, dy: -24, side: "left", text: "verdicts per card", minor: true });
+  co.put("pass", { at: P3(A.pass), dx: 20, dy: -18, side: "right", text: "PASS " + inPass, minor: true });
+  co.put("fail", { at: P3(A.fail), dx: -20, dy: 10, side: "left", text: "FAIL " + inFail, minor: true });
+  co.end();
 }
 const dirOf = (p) => { const a = D.th0 + D.span * p; return [Math.sin(a), -Math.cos(a)]; };
 function needleRing(p) {
@@ -791,22 +851,25 @@ const seg = (attr, list) => `<span class="pc-group" role="group">${list.map(([v,
 const plateBody = k.plateHtml({
   fig: "Fig 12",
   title: "Evals · golden set, graders, ship line",
-  hint: "P prompt · G grader · T test set · N noisy · Space run",
+  hint: "P prompt · G grader · T test set · N noisy · Space run · L labels",
   readout: first,
   keys: [
     { mark: "lit", label: "The needle, the selected grader's passes, and a regression flag" },
     { mark: "raised", label: "Grader heads: exact match, rule, LLM judge" },
   ],
   caption: `Illustrative. Twelve made-up Northwind Outfitters support questions (the same policies as the RAG figure), with outputs written by hand to show the usual failures. The exact-match and rule graders are real code run on those strings; the LLM judge's scores are scripted, and its noise is a seeded coin flip on the borderline cards. The band on the dial is the 95% Wilson interval for the pass rate on this many cards. SHIP needs the rate at 80% or more and no regressions against v1.`,
-  body: `<div class="iso-stage" tabindex="0" role="group" aria-label="Eval rig. P switches the prompt between v1 and v2, G or 1 2 3 picks the grader, T switches between 4 and 12 test cards, N makes the judge noisy, Space runs the set again. Hover or tap a part to read about it.">${svg}</div>
-<div class="pc-controls">${seg("data-set-prompt", [["v1", "Prompt v1", "true", ' aria-keyshortcuts="P"'], ["v2", "v2", "false"]])}${seg("data-set-grader", [["exact", "Exact", "false", ' aria-keyshortcuts="1"'], ["rule", "Rule", "false", ' aria-keyshortcuts="2"'], ["judge", "Judge", "true", ' aria-keyshortcuts="3"']])}${seg("data-set-n", [["4", "4 cards", "false", ' aria-keyshortcuts="T"'], ["12", "12", "true"]])}<button type="button" class="pc-btn" data-noisy aria-pressed="false" aria-keyshortcuts="N">Noisy judge</button><button type="button" class="pc-btn pc-right" data-again aria-keyshortcuts="Space">Run again</button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>
+  body: `<div class="iso-stage" tabindex="0" role="group" aria-label="Eval rig. P switches the prompt between v1 and v2, G or 1 2 3 picks the grader, T switches between 4 and 12 test cards, N makes the judge noisy, Space runs the set again, L shows or hides the labels. Hover or tap a part to read about it.">${svg}${calloutLayer(W, H)}</div>
+<div class="pc-controls">${seg("data-set-prompt", [["v1", "Prompt v1", "true", ' aria-keyshortcuts="P"'], ["v2", "v2", "false"]])}${seg("data-set-grader", [["exact", "Exact", "false", ' aria-keyshortcuts="1"'], ["rule", "Rule", "false", ' aria-keyshortcuts="2"'], ["judge", "Judge", "true", ' aria-keyshortcuts="3"']])}${seg("data-set-n", [["4", "4 cards", "false", ' aria-keyshortcuts="T"'], ["12", "12", "true"]])}<button type="button" class="pc-btn" data-noisy aria-pressed="false" aria-keyshortcuts="N" aria-label="Noisy judge" title="Noisy judge (N)">Noisy</button><button type="button" class="pc-btn pc-right" data-again aria-keyshortcuts="Space">Run again</button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>
 <p class="ev-stats" data-stats>Running 12 cards through v1…</p>`,
 });
 
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const casesHtml = `<details class="ev-cases" open><summary>The test set: 12 cards</summary><p class="tip">Each card is a question and the answer we expect. The marks show what each grader says about the selected prompt's answer; the one in bold decides. Rubric for the judge: “${esc(RUBRIC)}”</p><ol>${CARDS.map((c, i) => `<li data-case="${i}"><span class="num">${String(i + 1).padStart(2, "0")}</span><div><p class="q">${esc(c.q)}</p><p><span class="lab">expected</span> ${esc(c.ref)}</p><p><span class="lab" data-which>v1</span> <span data-answer>${esc(c.v1[0])}</span></p><p class="marks"><span data-mark="exact"></span><span data-mark="rule"></span><span data-mark="judge"></span><span class="reg" data-reg></span></p><p class="rule">rule: <code>${esc(ruleText(c))}</code></p></div></li>`).join("")}</ol></details>`;
 
-const CSS = `
+const CSS = `${CALLOUT_CSS}
+.anatomy-embed .iso-plate{padding-bottom:58px}
+.anatomy-embed .iso-plate-corner[data-corner="readout"]{bottom:18px}
+@media (max-width:600px){.anatomy-embed .iso-plate{padding-bottom:50px}.anatomy-embed .iso-plate-corner[data-corner="readout"]{bottom:0;left:0;white-space:normal;text-align:right;line-height:1.35}}
 .anatomy-embed .ev-band{fill:var(--anatomy-hi);fill-opacity:.28;stroke:var(--anatomy-hi);stroke-width:.4;stroke-opacity:.6;pointer-events:none}
 .anatomy-embed .ev-stats{margin:8px 4px 0;font:13px/1.5 var(--anatomy-mono);color:var(--muted)}
 .anatomy-embed .ev-stats b{color:var(--text)}
