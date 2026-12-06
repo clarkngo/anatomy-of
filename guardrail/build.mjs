@@ -14,6 +14,7 @@
 // attempts independent; with the error fed back, the Module 3 simulator's assumption that a retry
 // fails 0.3x as often.
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 // ---------- the model ----------
 const RATE = 0.3, FEED_FACTOR = 0.3, MAXR0 = 2, MAXR_TOP = 4;
@@ -351,11 +352,24 @@ const DATA = {
   rod: ROD, ram: RAM, gx: GX, fy: FY, cx: CX, ry: RY, beamZ: BEAM_Z, cbeamZ: CBEAM_Z,
   pivot: PIVOT, blade: BLADE, baseH: BASE_H, lever: LEVER_X,
   parts: Object.fromEntries(PARTS.map(({ id, phase, fact }) => [id, { phase, fact }])),
+  W, H, cardZ: BASE_H + CARD.h + TAG.h,
+  // where the readable labels' leaders land
+  callAt: {
+    model: at([LAMP_X(2), LAMP_Y, MODEL_H + 1.4]),
+    gauge: at([GX, BEAM.y + 4, BEAM_Z + BEAM_H]),
+    gate: at([PIVOT[0], PIVOT[1], BASE_H + BLADE.h + 1.6]),
+    tool: at([TOOL.x + 20, TOOL.y + 9.5, TOOL_H + 0.6]),
+    clip: at([CX, CBEAM.y + CBEAM.d - 4, CBEAM_Z + CBEAM_H]),
+    lever: LEVER_X.map((x) => at([x, LEVER.y + LEVER.d / 2, 3.2])),
+    tally: TALLY_X.map((x) => at([x, TALLY.y + 8, TALLY_H + 0.5])),
+  },
 };
 
 const live = `
+${CALLOUT_JS}
 const D = ${JSON.stringify(DATA)};
 const stage = ROOT.querySelector(".iso-stage");
+const co = Callouts(stage, D.W, D.H);
 const readout = ROOT.querySelector("[data-readout]");
 const liveText = ROOT.querySelector("[data-live]");
 const prev = ROOT.querySelector("[data-prev]");
@@ -611,6 +625,34 @@ function place() {
   if (resultEl.textContent !== res) { resultEl.textContent = res; resultEl.setAttribute("data-tone", ran ? "hi" : "lo"); }
   const text = selected ? D.parts[selected].fact : phaseText(p);
   if (readout.textContent !== text) readout.textContent = text;
+  labels(p, x, y, judged, ran);
+}
+// readable labels: the few that tell the story at this step, each in an empty margin of the drawing
+// (TL left of the model, TR right of the gauge, BL under the return loop, BR under the tool), given
+// in SVG units, with a leader back to the part it names.
+function labels(p, x, y, judged, ran) {
+  const A = D.callAt, narrow = stage.clientWidth < 520;
+  const put = (id, at, [lx, ly], side, text, more) => co.put(id, { at, dx: lx - at[0], dy: ly - at[1], side, text, ...more });
+  const TL = (i) => [14, 30 + i * 24], TR = (i) => [626, 40 + i * 24], BL = (i) => [14, 296 + i * 24], BR = [626, 336];
+  const card = iso([x, y, D.cardZ], D.P), fwd = route === "fwd";
+  const n = p.a + 1, k = p.k, again = k === "back" && !p.last;
+  co.begin();
+  put("model", A.model, TL(0), "right", p.last && (k === "fail" || k === "back") ? "model · no retries left" : "model · try " + (again ? n + 1 : n) + " of " + tries(), { minor: true });
+  if (k === "issue" || k === "check") put("card", card, TR(0), "left", (narrow ? "" : "args: ") + p.c.args, { strong: k === "issue" });
+  if (k === "check" || k === "run" || k === "reject") put("gauge", A.gauge, TR(k === "check" ? 1 : 0), "left", judged ? (p.c.ok ? "schema · ✓ valid" : "schema · ✗ " + p.c.tag) : "schema · checking…", { strong: k === "check" && judged, minor: k !== "check" });
+  if (k === "run") {
+    put("tool", A.tool, TR(2), "left", ran ? 'calculate("25*4") → 100' : "calculate() · runs", { strong: true });
+    put("tally", A.tally[p.a === 0 ? 0 : 1], BR, "left", p.a === 0 ? "valid first time" : "fixed by retry " + p.a, { minor: true });
+  }
+  if (k === "reject") put("gate", A.gate, TR(1), "left", narrow ? "gate · to the retry loop" : "gate · turned onto the retry loop", { strong: true });
+  if (k === "hint") {
+    put("clip", A.clip, BL(0), "right", feed ? (narrow ? "hint: " + p.c.tag : 'correction_hint: "' + p.c.msg + '"') : "blind · no hint pinned", { strong: true });
+    put("lever", A.lever[feed ? 0 : 1], BL(1), "right", feed ? "lever: feed the error back" : "lever: blind retry", { minor: true });
+  }
+  if (k === "fail") put("clip", A.clip, BL(0), "right", 'pins {"error": …} · no raise', { strong: true });
+  if (p.last && (k === "fail" || k === "back")) put("tally", A.tally[2], BR, "left", "{error} · ended as data", { minor: true });
+  if (k === "back") put("card", card, BL(0), "right", p.last ? "back as data · no HTTP 500" : feed ? "card + error → model" : "same card → model", { strong: true });
+  co.end();
 }
 function bladeRing(angle) {
   const [px, py] = D.pivot, c = Math.cos(angle), s = Math.sin(angle), t = D.blade.t, n = [-s, c];
@@ -687,15 +729,15 @@ const first = `try 1/${MAXR0 + 1} · ${GOOD.args}`;
 const plateBody = k.plateHtml({
   fig: "Fig 6",
   title: "Guardrail · validate, retry, fail to data",
-  hint: "← → step · R request · [ ] retries · B blind · F expand",
+  hint: "← → step · R request · [ ] retries · B blind · L labels · F expand",
   readout: first,
   keys: [
     { mark: "lit", label: "The attempt lamps, and the error tag on the last attempt" },
     { mark: "raised", label: "Gauge and gate: invalid arguments never reach the tool" },
   ],
   caption: `A guardrail around one tool call, using HOS 3's CalculateArgs schema and max_retries = 2 to start. The three requests are scripted so every outcome appears: valid at once, fixed by a retry, and invalid every time. The odds under the figure are the lecture's arithmetic: 30% of first attempts invalid and attempts independent, so blind retries give about 1.4 model calls per request and leave 2.7% failing. With the error fed back, they use the Module 3 simulator's assumption that a retry fails 0.3 times as often.`,
-  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Guardrail. Arrow keys step one request through validation and retries; R starts the next request; [ and ] change max_retries; B switches between feeding the error back and blind retries; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="2" aria-valuenow="0" aria-valuetext="${first}">${svg}</div>
-<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-group pc-right"><button type="button" class="pc-btn" data-fewer aria-label="Fewer retries (lower max_retries)" aria-keyshortcuts="[">−</button><span data-r data-value>retries ${MAXR0}</span><button type="button" class="pc-btn" data-more aria-label="More retries (raise max_retries)" aria-keyshortcuts="]">+</button></span><button type="button" class="pc-btn" data-feed aria-pressed="false" aria-keyshortcuts="B">Blind retries</button><button type="button" class="pc-btn" data-request aria-keyshortcuts="R">Next request</button><button type="button" class="pc-btn pc-next" data-next><span>Validate</span> →</button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
+  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Guardrail. Arrow keys step one request through validation and retries; R starts the next request; [ and ] change max_retries; B switches between feeding the error back and blind retries; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="2" aria-valuenow="0" aria-valuetext="${first}">${svg}${calloutLayer(W, H)}</div>
+<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-group pc-right"><button type="button" class="pc-btn" data-fewer aria-label="Fewer retries (lower max_retries)" aria-keyshortcuts="[">−</button><span data-r data-value>retries ${MAXR0}</span><button type="button" class="pc-btn" data-more aria-label="More retries (raise max_retries)" aria-keyshortcuts="]">+</button></span><button type="button" class="pc-btn" data-feed aria-pressed="false" aria-keyshortcuts="B">Blind retries</button><button type="button" class="pc-btn" data-request aria-keyshortcuts="R">Next request</button><button type="button" class="pc-btn pc-next" data-next><span>Validate</span> →</button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
 });
 
 const oddsHtml = `<h4 style="margin:6px 0 0">Over many requests</h4><p class="tip">If 30% of first attempts are invalid. Change the retries and switch blind retries on and off to see the trade.</p><ol class="pc-bars" style="margin-bottom:4px">${[["first", "valid first time"], ["recovered", "fixed by a retry"], ["failAll", "{\"error\"} after the last try"]].map(([key, label]) => `<li data-odds="${key}" style="--p:0"><span>${label}</span><i></i><b></b></li>`).join("")}</ol><p class="tip" data-calls style="margin-bottom:10px"></p>`;
@@ -703,6 +745,7 @@ const html = embedHtml({
   slug: "guardrail",
   plate: plateBody,
   parts: partsHtml(PARTS, { extra: oddsHtml }),
+  css: CALLOUT_CSS,
   task: "Switch on blind retries and step through request 2. Then raise retries from 2 to 4: how do the share that still fails and the worst-case number of calls change?",
   live: live,
 });
