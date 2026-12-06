@@ -11,6 +11,7 @@
 // Every number comes from model.mjs: toy timings with a real order of magnitude.
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
 import { ROWS, USER, ORDERS, COST, HOPS, trace } from "./model.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 // ---------- world ----------
 const W = 640, H = 420;
@@ -400,6 +401,18 @@ const DATA = {
   tt: TT, ttR: TT_R, uA: U_A, uTurn: U_TURN, stop: STOP, gauge: GAUGE, railZ: RAIL_Z,
   barZ: BAR_Z, sw: SW, watchMax: WATCH_MAX, watchFrom: WATCH_FROM, watchSpan: WATCH_SPAN, watch: WATCH, watchR: WATCH_R, watchZ: WATCH_Z,
   db: DB, drawer: DRAWERS[0], drawerOut: DRAWER_OUT,
+  W, H,
+  // where each readable label's leader starts, in SVG units
+  callAt: {
+    browser: at([SCREEN.x0 + 3, MON.y + MON.d, SCREEN.z0 + 1]),
+    router: at([TT[0], TT[1] - TT_R + 2, 1]),
+    auth: at([GATE_X, POSTS[0][1], 22.6]),
+    handler: at([-36, -84, HANDLER_H + 2.2]),
+    cache: at([CACHE.x + CACHE.w / 2, CACHE.y + 4, CACHE_H + 6]),
+    orm: at([ORM.x + 6, ORM.y + 6, ORM_H]),
+    db: at([DB.x + DB.w - 8, DB.y + 10, DB_Z[1]]),
+    watch: at([WATCH[0] + WATCH_R * 0.7, WATCH[1] + WATCH_R * 0.7, WATCH_Z]),
+  },
 };
 
 
@@ -497,6 +510,7 @@ const BODY = [
 const svg = k.figureSvg({ width: W, height: H, label: FIGURE_LABEL, body: BODY });
 
 const live = `
+${CALLOUT_JS}
 const D = ${JSON.stringify(DATA)};
 const trace = ${trace.toString()};
 const HOPS = D.hops, COST = D.cost, ROWS = D.rows, ORDERS = D.orders;
@@ -527,6 +541,7 @@ const routeText = $('[data-route="orders"]');
 const endEls = Object.fromEntries([...stage.querySelectorAll("[data-end]")].map((t) => [t.dataset.end, t]));
 const cacheState = $("[data-cachestate]");
 const groups = [...stage.querySelectorAll("[data-part]")];
+const co = Callouts(stage, D.W, D.H);
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const shift = (dx, dy, dz) => [D.EX[0] * dx + D.EY[0] * dy + D.EZ[0] * dz, D.EX[1] * dx + D.EY[1] * dy + D.EZ[1] * dz];
@@ -711,6 +726,41 @@ function place() {
   routeText.setAttribute("data-tone", routed && step <= 8 ? "hi" : "lo");
   const text = selected ? D.parts[selected].fact : stepText(step);
   if (readout.textContent !== text) readout.textContent = text;
+  labels(p, arrived);
+}
+
+// ---------- readable labels: each station by name, the one at work with what it does ----------
+function labels(p, arrived) {
+  const h = HOPS[step], C = D.callAt, u7 = "user " + D.user;
+  const now = (hop) => h === hop;
+  const say = (hop, name, busy) => (now(hop) ? (ran(hop) ? busy : name + " · skipped, " + (signedIn ? "cache hit" : "401")) : name);
+  co.begin();
+  const done = step === LAST;
+  co.put("browser", { at: C.browser, dx: 6, dy: 108, side: "right", strong: step === 0 || done, minor: !(step === 0 || done),
+    text: step === 0 ? "browser · click “My orders”" : done ? (req.status === 200 ? "browser · draws " + ORDERS.length + " orders" : "browser · 401 · please sign in") : "browser" });
+  co.put("router", { at: C.router, dx: -8, dy: -42, side: "left", strong: now("route"), minor: !now("route"),
+    text: now("route") ? "router → orders.index" : "router" });
+  const authNow = now("auth") || (!signedIn && step > 3 && step < 8);
+  co.put("auth", { at: C.auth, dx: 4, dy: -65, side: "right", strong: authNow, minor: !authNow,
+    text: authNow ? (signedIn ? "auth · session cookie OK → " + u7 : "auth · session expired → 401") : "auth" });
+  co.put("handler", { at: C.handler, dx: 6, dy: -56, side: "right", strong: now("handler"), minor: !now("handler"),
+    text: say("handler", "handler", "handler · orders.index(" + u7 + ")") });
+  co.put("cache", { at: C.cache, dx: 8, dy: -37, side: "right", strong: now("cache"), minor: !now("cache"),
+    text: say("cache", "cache", "cache · orders:user:" + D.user + " → " + (req.hit ? "hit" : "miss")) });
+  co.put("orm", { at: C.orm, dx: -40, dy: -30, side: "right", strong: now("orm"), minor: !now("orm"),
+    text: say("orm", "ORM", "ORM → SQL: WHERE user_id = " + D.user) });
+  co.put("db", { at: C.db, dx: 60, dy: -93, side: "left", strong: now("db"), minor: !now("db"),
+    text: say("db", "database", indexed ? "database · index → 3 rows" : "database · full scan of " + ROWS.toLocaleString("en-US") + " rows") });
+  co.put("watch", { at: C.watch, dx: 10, dy: 0, side: "right", minor: true, text: "stopwatch · " + fmt(Math.round(watchMs * 10) / 10) + " ms" });
+  // the carriage: the request as it leaves, the response as it comes back (the stations tell the rest)
+  if (step === 1 || step === 8) {
+    const back = step === 8;
+    // on line A the label sits above the rail, on line B below it, clear of the stations
+    const c = iso([p.x, p.y, 10], D.P), onA = u <= D.uA;
+    co.put("carriage", { at: c, dx: 10, dy: onA ? -22 : 26, side: "right", strong: true,
+      text: back ? (req.status === 200 ? "response · 200 OK · JSON" : "response · 401 Unauthorized") : "GET /api/orders + cookie" });
+  }
+  co.end();
 }
 
 // ---------- the tour: four requests that show the four outcomes ----------
@@ -795,19 +845,19 @@ const HOP_NAMES = { click: "click", request: "network out", route: "router", aut
 const plateBody = k.plateHtml({
   fig: "Fig 1",
   title: "Full stack request · GET /api/orders",
-  hint: "← → step · S I C switches",
+  hint: "← → step · S I C switches · L labels",
   readout: "click · “My orders” in the browser",
   keys: [
     { mark: "lit", label: "The station working on the request now" },
     { mark: "raised", label: "Carriage: the request out, the response back" },
   ],
   caption: `One request through a full stack app: the browser sends GET /api/orders with its session cookie, the router picks the handler, auth checks the session, the handler asks the cache and, on a miss, the ORM turns the call into SQL for the database; the response goes back the same way and the browser draws the page. Timings are toy numbers with a real order of magnitude (${COST.request} ms each way on the network, ${COST.dbIndex} ms for an indexed lookup, ${COST.dbScan} ms to scan ${ROWS.toLocaleString("en-US")} rows); real ones depend on the hardware, the distance and the load.`,
-  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Full stack request. Arrow keys step the request from the browser to the database and back; S switches the session, I the index, C flushes the cache; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="click">${svg}</div>
-<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><span class="pc-group pc-right"><button type="button" class="pc-btn" data-session aria-pressed="false" aria-keyshortcuts="S">Session: OK</button><button type="button" class="pc-btn" data-indexbtn aria-pressed="false" aria-keyshortcuts="I">Index: on</button><button type="button" class="pc-btn" data-flushbtn aria-keyshortcuts="C" disabled>Flush cache</button></span><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
+  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Full stack request. Arrow keys step the request from the browser to the database and back; S switches the session, I the index, C flushes the cache; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="click">${svg}${calloutLayer(W, H)}</div>
+<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><span class="pc-group pc-right"><button type="button" class="pc-btn" data-session aria-pressed="false" aria-keyshortcuts="S">Session: OK</button><button type="button" class="pc-btn" data-indexbtn aria-pressed="false" aria-keyshortcuts="I">Index: on</button><button type="button" class="pc-btn" data-flushbtn aria-keyshortcuts="C" aria-label="Flush the cache" title="Flush the cache (C)" disabled>Flush</button></span><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
 });
 
 const timing = `<h4 style="margin:6px 0 0">Where the time goes</h4><p class="tip">Each hop of this request, in toy milliseconds. Greyed hops are ones the request skipped: a cache hit skips the ORM and the database, a 401 skips everything after auth.</p><ol class="pc-bars" style="margin-bottom:6px">${HOPS.map((h) => `<li data-hop="${h}" style="--p:0"><span>${HOP_NAMES[h]}</span><i></i><b></b></li>`).join("")}</ol><p class="pc-total">total <b data-total></b></p>`;
-const CSS = `
+const CSS = `${CALLOUT_CSS}
 .anatomy-embed [data-lamp] .iso-solid[data-lit]>.iso-fill,.anatomy-embed [data-lamp] .iso-solid[data-lit]>.iso-top,.anatomy-embed [data-lamp] .iso-solid[data-lit]>.iso-shade,.anatomy-embed [data-routelamp] .iso-solid[data-lit]>*{fill:var(--anatomy-lit)}
 .anatomy-embed [data-lamp] .iso-solid[data-deny]>.iso-fill,.anatomy-embed [data-lamp] .iso-solid[data-deny]>.iso-top,.anatomy-embed [data-lamp] .iso-solid[data-deny]>.iso-shade{fill:var(--anatomy-red)}
 .anatomy-embed [data-lamp] .iso-solid>*{transition:fill .3s}
@@ -816,7 +866,10 @@ const CSS = `
 .anatomy-embed .pc-bars li[data-below] i::after{width:0}
 .anatomy-embed .pc-total{margin:4px 0 12px;font:12px var(--anatomy-mono);color:var(--muted)}
 .anatomy-embed .pc-total b{color:var(--text);font-weight:700}
-.anatomy-embed .pc-controls .pc-btn[aria-pressed="true"]{font-weight:700}
+.anatomy-embed .pc-controls [data-session][aria-pressed="true"],.anatomy-embed .pc-controls [data-indexbtn][aria-pressed="true"]{font-weight:700}
+.anatomy-embed .pc-controls{gap:6px}
+.anatomy-embed .pc-controls .pc-btn{padding:8px 8px}
+.anatomy-embed .pc-dots{gap:3px}
 `;
 const html = embedHtml({ slug: "full-stack-app", plate: plateBody, parts: partsHtml(PARTS, { extra: timing }), css: CSS, task: "Step one request all the way through and read the total. Send it again: the cache is warm now, so the carriage turns back at the cache box. Then turn the index off, flush the cache and send it again to watch the drawer being read row by row. Last, set the session to expired: the barrier stays down and the request never reaches the handler.", live });
 page("full-stack-app", html, {
