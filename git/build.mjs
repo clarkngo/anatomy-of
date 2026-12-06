@@ -15,6 +15,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { k, ROOT, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
 import { FILES, LETTER, PLACE, ALL } from "./model.mjs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 // ---------- world ----------
 const W = 640, H = 390;
@@ -369,14 +370,21 @@ const PARTS = [
 // ---------- data for the page ----------
 const LANTERN = Object.fromEntries(Object.keys(SIGN).filter((s) => s.startsWith("l:")).map((s) => [s, lanternOn(s)]));
 const DATA = {
+  W, H, O: at([0, 0, 0]), BOARD_H, FILES,
+  callAt: {
+    hut: at([HUT.x + HUT.w / 2, HUT.y + HUT.d, 15]),
+    work: at([BENCH.x + BENCH.w / 2, BENCH.y + BENCH.d, BENCH_Z + CRATE_H]),
+    index: at([DOCK.x + DOCK.w / 2, DOCK.y + DOCK.d, DOCK_Z + CRATE_H]),
+  },
   EX, EY, EZ, X0, PITCH, ORIGIN_DY, LINE_Y, PLACE, SIGN, LANTERN, DETACHED, CAR_WALL: CAR.wall,
   slot: { work: [0, 1, 2].map((i) => SLOT(BENCH, i)), index: [0, 1, 2].map((i) => SLOT(DOCK, i)) }, benchZ: BENCH_Z, dockZ: DOCK_Z,
-  scen: Object.fromEntries(KEYS.map((key) => [key, { info: Object.fromEntries(Object.entries(ALL[key].info).map(([id, i]) => [id, i.hash])), parents: ALL[key].parents, steps: ALL[key].steps.map(({ id, cmd, lever, say, out, local, origin, dim, refs, head, track, oref, crates, conflict, status, up, down, made, add }) => ({ id, cmd, lever, say, out, local, origin, dim, refs, head, track, oref, crates, conflict, status, up, down, made, add })) }])),
+  scen: Object.fromEntries(KEYS.map((key) => [key, { info: Object.fromEntries(Object.entries(ALL[key].info).map(([id, i]) => [id, i.hash])), msg: Object.fromEntries(Object.entries(ALL[key].info).map(([id, i]) => [id, i.msg])), parents: ALL[key].parents, steps: ALL[key].steps.map(({ id, cmd, lever, say, out, local, origin, dim, refs, head, track, oref, crates, conflict, status, up, down, made, add }) => ({ id, cmd, lever, say, out, local, origin, dim, refs, head, track, oref, crates, conflict, status, up, down, made, add })) }])),
   parts: Object.fromEntries(PARTS.map(({ id, step, fact }) => [id, { step, fact }])),
   styles: ["ff", "merge", "squash"],
 };
 
 const live = `
+${CALLOUT_JS}
 const D = ${JSON.stringify(DATA)};
 const stage = ROOT.querySelector(".iso-stage");
 const readout = ROOT.querySelector("[data-readout]");
@@ -397,6 +405,7 @@ const crateEls = { work: $$("[data-work]"), index: $$("[data-index]") };
 const statusEls = $$("[data-status]").sort((a, b) => a.dataset.status - b.dataset.status);
 const levers = Object.fromEntries($$("[data-lever]").map((g) => [g.dataset.lever, { el: g, a: 0 }]));
 const groups = $$("[data-part]");
+const co = Callouts(stage, D.W, D.H);
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const shift = (dx, dy, dz) => [D.EX[0] * dx + D.EY[0] * dy + D.EZ[0] * dz, D.EX[1] * dx + D.EY[1] * dy + D.EZ[1] * dz];
@@ -576,6 +585,56 @@ function place() {
   ["work", "index"].forEach((where) => crateEls[where].forEach((el, i) => setO(el, st.crates[i][where] ? (where === "index" && crateInFlight(i) ? 0.35 : 1) : 0)));
   const text = selected ? D.parts[selected].fact : st.say;
   if (readout.textContent !== text) readout.textContent = text;
+  labels(st);
+}
+
+// ---------- readable labels: the signs, HEAD, the newest car, the board and the two stations ----------
+const P3 = (x, y, z) => { const d = shift(x, y, z); return [D.O[0] + d[0], D.O[1] + d[1]]; };
+const boardAt = (key) => { const s = signs[key], g = D.SIGN[key]; return P3(s.x + g.dx + 0.42 + g.w / 2, s.y + 3.8, D.CAR_WALL + g.zb + D.BOARD_H / 2); };
+const MARK = { M: "modified", A: "staged", "?": "untracked", U: "conflict" };
+function labels(st) {
+  co.begin();
+  const hash = (id) => scen.info[id] || "";
+  const narrow = stage.clientWidth < 560;
+  // a label parked in a fixed slot of the drawing, whatever the part's position: dx, dy to reach it
+  const slot = (a, x, y) => ({ at: a, dx: x - a[0], dy: y - a[1] });
+  // which labels carry this step's story; the rest are minor (hidden on phones)
+  const story = {
+    "l:search": ["branch", "switch", "commitB", "back"].includes(st.id),
+    track: ["push", "fetch", "pull"].includes(st.id),
+    omain: ["push", "pr"].includes(st.id),
+  };
+  for (const b of ["main", "search"]) {
+    const key = "l:" + b, id = signTarget(key, st);
+    if (!id || signs[key].a < 0.5) continue;
+    const here = st.head.branch === b;
+    co.put(key, { at: boardAt(key), dx: b === "search" ? 16 : 18, dy: b === "search" ? -16 : -6, side: "right", text: (here ? "HEAD → " : "") + b + " · " + hash(id), strong: here, minor: st.id === "pr" || (!here && !story[key]) });
+  }
+  if (!st.head.branch) co.put("head", { at: P3(lx, ly, lz + 2), dx: 16, dy: -14, side: "right", text: "HEAD detached at " + hash(st.head.at), strong: true });
+  // origin/main's sign is the lowest on a car: lift its label clear of the stations when the car stands low
+  const ta = boardAt("l:origin/main");
+  if (signs["l:origin/main"].a > 0.5) co.put("track", { at: ta, dx: -16, dy: !narrow && ta[1] > 180 ? -28 : -16, side: "left", text: "origin/main · " + hash(st.track), minor: !story.track });
+  if (signs["o:main"].a > 0.5) {
+    // above origin's back edge, where the drawing is empty; on a phone, against the right edge
+    const a = boardAt("o:main"), text = "origin's main · " + hash(st.oref.main) + (st.id === "pr" ? " (#12)" : "");
+    co.put("omain", { ...(narrow ? slot(a, 632, 40) : slot(a, 420, 54)), side: narrow ? "left" : "right", text, strong: st.id === "pr", minor: !story.omain });
+  }
+  if (st.oref.typo && signs["o:typo"].a > 0.5) co.put("typo", { at: boardAt("o:typo"), dx: 16, dy: -8, side: "right", text: "PR #12 · typo", minor: true });
+  // the car this step made (the squashed pull request on origin is named on origin's main sign)
+  const made = st.made[0];
+  if (made) {
+    const [x, y] = carXY("l", made), two = (scen.parents[made] || []).length > 1;
+    co.put("made", { at: P3(x, y + 4, D.CAR_WALL), dx: 10, dy: 22, side: "right", text: two ? "merge commit " + hash(made) + " · 2 parents" : "new commit " + hash(made) + " · " + scen.msg[made] });
+  }
+  co.put("status", { ...slot(D.callAt.hut, 384, 320), side: "right", text: "status: " + [st.status[1].replace(" · origin/main", "").replace(" · behind 0", "").replace("ahead 0 · ", ""), st.status[2].replace(/:.*/, "")].join(" · "), minor: true });
+  // the two stations, under the plate's front edge
+  for (const [where, name, x, y] of [["work", "working dir", 16, 250], ["index", "staging area", 40, 276]]) {
+    const c = st.crates.map((cc) => cc[where]), U = c.some((cc) => cc && cc.mark === "U");
+    // what git status would flag here; during a conflict only the clashing file
+    const marked = D.FILES.map((f, i) => (c[i] && c[i].mark && (!U || c[i].mark === "U") ? f + " " + MARK[c[i].mark] : "")).filter(Boolean);
+    co.put(where, { ...slot(D.callAt[where], x, y), side: "right", text: (narrow && where === "index" ? "staging" : name) + " · " + (marked.join(", ") || "clean"), minor: !marked.length });
+  }
+  co.end();
 }
 
 // ---------- the tour: three runs of the whole script ----------
@@ -648,20 +707,20 @@ const svg = svgFor("ff", 0);
 const plateBody = k.plateHtml({
   fig: "Fig 16",
   title: "git · a rail yard of commits",
-  hint: "← → run the next command",
+  hint: "← → run the next command · L labels",
   readout: STEP0[0].say,
   keys: [
     { mark: "lit", label: "HEAD: where you are" },
     { mark: "raised", label: "Raised crate: a file this commit changed" },
   ],
   caption: "A toy repository with three files, scripted command by command; every car, sign, crate and line of output comes from the same model. The hashes are fake (seven hex digits of a SHA-1 over each toy commit's message, author, files and parents' hashes), so they change when a parent changes, as real ones do, but will never match a real repository. Real git output is longer; the lines here are trimmed to the parts that matter.",
-  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="A git rail yard. Arrow keys run the next or previous command; M changes the merge style, C turns the conflict on or off; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEP0.length - 1}" aria-valuenow="0" aria-valuetext="${STEP0[0].cmd}">${svg}</div>
-<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one command" disabled>←</button><span class="pc-group" data-count>0 / ${STEP0.length - 1}</span><button type="button" class="pc-btn pc-next" data-next><span>${STEP0[1].cmd}</span> →</button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>
+  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="A git rail yard. Arrow keys run the next or previous command; M changes the merge style, C turns the conflict on or off; L shows or hides the labels; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEP0.length - 1}" aria-valuenow="0" aria-valuetext="${STEP0[0].cmd}">${svg}${calloutLayer(W, H)}</div>
+<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one command" disabled>←</button><span class="pc-group" data-count>0 / ${STEP0.length - 1}</span><button type="button" class="pc-btn pc-next" data-next><span>${STEP0[1].cmd}</span> →</button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>
 <div class="gt-opts"><span class="gt-label" id="gt-merge">Merge:</span><span class="gt-seg" role="group" aria-labelledby="gt-merge"><button type="button" class="pc-btn" data-style="ff" aria-pressed="true">Fast-forward</button><button type="button" class="pc-btn" data-style="merge" aria-pressed="false">Merge commit</button><button type="button" class="pc-btn" data-style="squash" aria-pressed="false">Squash</button></span><button type="button" class="pc-btn" data-conflictbtn aria-pressed="false" aria-keyshortcuts="C">Conflict: none</button></div>
 <div class="gt-console"><ol class="gt-palette" data-palette aria-label="Commands, in order"></ol><pre class="gt-term" data-term>$ ${STEP0[0].cmd}\n${STEP0[0].out.join("\n")}</pre></div>`,
 });
 
-const CSS = `
+const CSS = `${CALLOUT_CSS}
 .anatomy-embed [data-conflict] .iso-solid>.iso-fill,.anatomy-embed [data-conflict] .iso-solid>.iso-top,.anatomy-embed [data-conflict] .iso-solid>.iso-shade{fill:color-mix(in srgb,var(--anatomy-red) 32%,var(--anatomy-paper))}
 .anatomy-embed .gt-opts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 4px;font:12px/1 var(--anatomy-mono)}
 .anatomy-embed .gt-label{color:var(--muted)}
