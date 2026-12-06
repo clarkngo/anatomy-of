@@ -11,6 +11,7 @@
 // simulator's first tour settings: chunk size 30 words, overlap 5, so 15 chunks.
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
 import { readFileSync } from "node:fs";
+import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 import { ingest, toks, vec, cos, fingerprint } from "./model.mjs";
 const { STOP, SYN } = JSON.parse(readFileSync(new URL("./docs.json", import.meta.url), "utf8"));
 
@@ -459,6 +460,19 @@ const DATA = {
   slipTo: [0, 1, 2, 3, 4].map((n) => [BOARD.x + BOARD.w / 2, slipY(n), BOARD_H]),
   ansOut: ANS_OUT, thresholds: THRESHOLDS, stop: STOP, syn: SYN, vecs: store.map((c) => c.v),
   knob: KNOB, knobR: KNOB_R, knobZ: KNOB_Z[1], knobAngles: [0, 1, 2, 3, 4].map(knobAngle),
+  // anchors for the readable labels, in SVG units
+  W, H, cardTop: FLOOR_H + CARD.h + TOOTH_MAX, rodAt: [PANEL.x + 9, PANEL.y + PANEL.d, FLOOR_H + CARD.h + TOOTH_MAX],
+  callAt: {
+    tray: at([TRAY.x + TRAY.w / 2 + 1, TRAY.y + TRAY.d / 2 + 1, 2 + titles.length * 1.1]),
+    cutter: at([CUT.x + CUT.w / 2, CUT.y + 20, BLADE_Z[0] + 4]),
+    pile: at([CUT.x + 19, CUT.y + 30, CUT_H + 4]),
+    press: at([CROWN.x + CROWN.w / 2, CROWN.y + CROWN.d / 2, CROWN_Z + CROWN_H]),
+    store: at([LIP.x + LIP.w - 24, LIP.y + 2, LIP_H]),
+    knob: at([KNOB[0], KNOB[1], KNOB_Z[1]]),
+    prompt: at([BOARD.x + 6, BOARD.y + BOARD.d - 4, BOARD_H]),
+    answer: at([ANS.x + ANS.w / 2, ANS.y + ANS_OUT + ANS.d - 4, 4]),
+    lamp: at([LAMP[0], LAMP[1], MODEL_H + 2.4]),
+  },
 };
 
 const live = `
@@ -468,6 +482,7 @@ ${toks.toString()}
 ${vec.toString()}
 ${cos.toString()}
 ${fingerprint.toString()}
+${CALLOUT_JS}
 const LAST = D.steps.length - 1;
 const stage = ROOT.querySelector(".iso-stage");
 const readout = ROOT.querySelector("[data-readout]");
@@ -511,6 +526,7 @@ const higher = ROOT.querySelector("[data-higher]");
 const askForm = ROOT.querySelector("[data-askform]");
 const askInput = ROOT.querySelector("[data-qinput]");
 const matchEl = ROOT.querySelector("[data-match]");
+const co = Callouts(stage, D.W, D.H);
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const shift = (dx, dy, dz) => [D.EX[0] * dx + D.EY[0] * dy + D.EZ[0] * dz, D.EX[1] * dx + D.EY[1] * dy + D.EZ[1] * dz];
@@ -802,6 +818,43 @@ function place() {
   if (lit !== !!lampEl._lit) { lampEl._lit = lit; lit ? lampEl.setAttribute("data-lit", "") : lampEl.removeAttribute("data-lit"); }
   const text = selected ? D.parts[selected].fact : stepText(step);
   if (readout.textContent !== text) readout.textContent = text;
+  labels(qa);
+}
+
+// the readable labels: a few per step, set in the margins of the drawing (top left, top right,
+// bottom left, bottom right) with a leader back to the part they name. Spots are in SVG units.
+function labels(qa) {
+  const A = D.callAt, P3 = (q) => iso(q, D.P), narrow = stage.clientWidth < 520;
+  const put = (id, at, [x, y], side, text, more) => co.put(id, { at, dx: x - at[0], dy: y - at[1], side, text, ...more });
+  const TL = [232, 22], TR = [452, 22], BL = [292, 322], BR = [452, 330];
+  const T = top();
+  co.begin();
+  if (step === 0) put("docs", A.tray, TL, "left", narrow ? "${titles.length} documents" : "${titles.length} documents · Northwind policies", { strong: true });
+  if (step === 1) {
+    put("cut", A.cutter, TL, "left", narrow ? "chunk · 30 words, 5 overlap" : "chunk_text() · 30 words, 5 overlap", { strong: true });
+    put("pile", A.pile, [TL[0], TL[1] + 22], "left", N + " chunks", { minor: true });
+  }
+  if (step === 2) put("press", A.press, TR, "right", narrow ? "embed · DOCUMENT" : "embed · RETRIEVAL_DOCUMENT");
+  if (step === 2) put("store", A.store, BR, "right", narrow ? "Chroma · vector + text" : "Chroma · " + N + " vectors + text", { strong: true });
+  if (step === 3 || step === 4) put("q", P3([qa[0], qa[1], qa[2] + 1.2]), [300, 22], "left", "“" + (narrow && Q().q.length > 26 ? Q().q.slice(0, 25) + "…" : Q().q) + "”", { strong: true });
+  if (step === 4) put("press", A.press, TR, "right", narrow ? "embed · QUERY" : "embed · RETRIEVAL_QUERY");
+  // the cards that rose: the best three while scoring, then the ones kept
+  const cardAt = (i) => P3([D.cardX[i], D.card.y + D.card.d / 2, D.cardTop + riseNow[i]]);
+  const shown = step === 5 ? Q().order.slice(0, 3) : step === 6 ? T : [];
+  shown.forEach((i, r) => put("card" + r, cardAt(i), [TR[0], TR[1] + r * 18], "right", (r === 0 ? (step === 5 ? "best · " : "kept · ") : "") + label(i) + " " + D.chunks[i].doc + " · " + pctS(Q().scores[i]), { strong: r === 0, minor: r > 0 }));
+  if (step === 6) {
+    put("k", A.knob, [172, 272], "left", "top-k = " + kk, { strong: !T.length });
+    if (ti) put("thr", P3([D.rodAt[0], D.rodAt[1], D.rodAt[2] + thr() * D.rise]), [440, 22], "left", (T.length ? "threshold · min " : "nothing clears ") + thr().toFixed(1), { strong: !T.length });
+  }
+  if (step === 7) put("prompt", A.prompt, BL, "left", narrow ? "prompt · " + T.length + " chunks + question" : "prompt · system + " + T.length + " chunk" + (T.length === 1 ? "" : "s") + " + question", { strong: true });
+  if (step === 8) {
+    const found = custom ? undefined : T.find((i) => Q().has[i]);
+    const ans = !T.length ? "“I don't know”" : custom ? (narrow ? "from " + label(T[0]) + (T.length > 1 ? " +" + (T.length - 1) : "") : "from " + T.slice(0, 3).map(label).join(" · ")) : found === undefined ? "not in its context" : "“" + Q().fact + "”";
+    put("answer", A.answer, narrow ? [300, 330] : BR, narrow ? "left" : "right", "answer · " + ans, { strong: true });
+    // on a phone both sit off the plate, bottom left: the lamp's leader runs right of the answer's
+    put("lamp", A.lamp, narrow ? [300, 352] : [470, 276], narrow ? "left" : "right", custom ? "lamp off · can't check" : found === undefined ? "not grounded" : "grounded · fact in " + label(found));
+  }
+  co.end();
 }
 
 const TOUR = 2.6;
@@ -879,20 +932,23 @@ place();
 const plateBody = k.plateHtml({
   fig: "Fig 5",
   title: "RAG pipeline · Northwind",
-  hint: "← → step · Q next question · [ ] top-k · F expand",
+  hint: "← → step · Q next question · [ ] top-k · L labels · F expand",
   readout: STEPS[0].say,
   keys: [
     { mark: "lit", label: "The top-k cards: the only chunks the model will see" },
     { mark: "raised", label: "Tray, cutter, press and file: ingest, run once" },
   ],
   caption: `Retrieval-augmented generation in two phases. Ingest runs once: ${titles.length} documents are cut into ${N} chunks (${CHUNK} words, ${OVERLAP} overlap), each chunk is embedded and stored in Chroma with its text. Then, for every question, the same embedding model embeds the question, every stored chunk gets a cosine score, the top k that clear the threshold go into the prompt with the system instruction, and the model answers from that prompt alone. The documents and scores are the AI 410 Module 2 simulator's: a word-count stand-in for a real embedding, with real arithmetic.`,
-  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="RAG pipeline. Arrow keys step through ingest and one question; Q asks the next question; [ and ] change top-k; comma and period change the threshold; click a card to see its matched words; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="${STEPS[0].say}">${svg}</div>
-<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><span class="pc-group pc-right"><button type="button" class="pc-btn" data-fewer aria-label="Fewer chunks (lower top-k)" aria-keyshortcuts="[">−</button><span data-k data-value>k ${K0}</span><button type="button" class="pc-btn" data-more aria-label="More chunks (raise top-k)" aria-keyshortcuts="]">+</button></span><span class="pc-group"><button type="button" class="pc-btn" data-lower aria-label="Lower the threshold" aria-keyshortcuts=",">−</button><span data-min data-value>min 0.0</span><button type="button" class="pc-btn" data-higher aria-label="Raise the threshold" aria-keyshortcuts=".">+</button></span><button type="button" class="pc-btn" data-ask aria-keyshortcuts="Q">Next question</button><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>
+  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="RAG pipeline. Arrow keys step through ingest and one question; Q asks the next question; [ and ] change top-k; comma and period change the threshold; click a card to see its matched words; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="${STEPS.length - 1}" aria-valuenow="0" aria-valuetext="${STEPS[0].say}">${svg}${calloutLayer(W, H)}</div>
+<div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><span class="pc-dots" aria-hidden="true">${STEPS.slice(1).map(() => "<i data-dot></i>").join("")}</span><span class="pc-group pc-right"><button type="button" class="pc-btn" data-fewer aria-label="Fewer chunks (lower top-k)" aria-keyshortcuts="[">−</button><span data-k data-value>k ${K0}</span><button type="button" class="pc-btn" data-more aria-label="More chunks (raise top-k)" aria-keyshortcuts="]">+</button></span><span class="pc-group"><button type="button" class="pc-btn" data-lower aria-label="Lower the threshold" aria-keyshortcuts=",">−</button><span data-min data-value>min 0.0</span><button type="button" class="pc-btn" data-higher aria-label="Raise the threshold" aria-keyshortcuts=".">+</button></span><button type="button" class="pc-btn" data-ask aria-keyshortcuts="Q">Next question</button><button type="button" class="pc-btn pc-next" data-next><span>${STEPS[0].next}</span> →</button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>
 <form class="pc-askform" data-askform><label for="rag-q">Ask your own</label><input id="rag-q" data-qinput maxlength="80" autocomplete="off" placeholder="e.g. Can I send back a worn jacket?"><button type="submit" class="pc-btn">Ask</button></form>`,
 });
 
 const scores = `<h4 style="margin:6px 0 0">Scores for this question</h4><p class="tip">The five best of ${N} chunks. The ones in bold go into the prompt: the top k that clear the threshold. Click a row, or a card in the figure, to see which words it shares with the question and how that becomes its score. These scores come from a word-count stand-in for an embedding, so they reward shared words, not shared meaning.</p><ol class="pc-bars" style="margin-bottom:10px">${[0, 1, 2, 3, 4].map((r) => `<li data-bar="${r}" style="--p:0"><span></span><i></i><b></b></li>`).join("")}</ol><div class="pc-match" data-match aria-live="polite"></div>`;
-const CSS = `
+const CSS = `${CALLOUT_CSS}
+.anatomy-embed .iso-plate{padding-bottom:58px}
+.anatomy-embed .iso-plate-corner[data-corner="readout"]{bottom:18px}
+@media (max-width:600px){.anatomy-embed .iso-plate{padding-bottom:50px}.anatomy-embed .iso-plate-corner[data-corner="readout"]{bottom:0;left:0;white-space:normal;text-align:right;line-height:1.35}}
 .anatomy-embed [data-lamp] .iso-solid[data-lit]>.iso-fill,.anatomy-embed [data-lamp] .iso-solid[data-lit]>.iso-top,.anatomy-embed [data-lamp] .iso-solid[data-lit]>.iso-shade{fill:var(--anatomy-lit)}
 .anatomy-embed [data-lamp] .iso-solid>*{transition:fill .3s}
 .anatomy-embed [data-thr]{transition:opacity .3s}
