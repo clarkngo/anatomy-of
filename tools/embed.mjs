@@ -171,7 +171,7 @@ ${html.replace("<details>", "<details open>")}
   console.log("wrote", join(slug, dark ? "dark.html" : "index.html"));
   if (dark) return;
   // the home-page thumbnail: the figure's svg on its own, light, with the kit's styles inside
-  const svg = html.match(/<svg [^>]*class="iso-svg"[\s\S]*?<\/svg>(?=<\/div>)/)[0]
+  const svg = html.match(/<svg [^>]*class="iso-svg"[\s\S]*?<\/svg>(?=<\/div>|<div class="iso-callouts")/)[0]
     .replace('class="iso-svg"', 'class="iso-svg iso" data-theme="light"')
     .replace(/(<svg[^>]*>)/, `$1<style>${k.ISO_CSS}</style>`);
   writeFileSync(join(dir, "thumb.svg"), xmlSafe(svg));
