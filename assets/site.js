@@ -15,7 +15,21 @@
   }
 
   const kinds = ["all", ...new Set(entries.map((e) => e.kind))];
-  let active = "all";
+  // the chosen collection lives in the URL (?c=systems), so a link to it can be shared
+  const label = (kind) => (kind === "all" ? "all" : kind + "s");
+  const fromUrl = () => {
+    const c = (new URLSearchParams(location.search).get("c") || "").toLowerCase();
+    return kinds.find((k) => k !== "all" && (label(k) === c || k === c)) || "all";
+  };
+  let active = fromUrl();
+  function choose(kind) {
+    active = kind;
+    const url = new URL(location.href);
+    if (kind === "all") url.searchParams.delete("c"); else url.searchParams.set("c", label(kind));
+    if (url.href !== location.href) history.pushState(null, "", url);
+    renderFilters(); renderGrid();
+  }
+  window.addEventListener("popstate", () => { active = fromUrl(); renderFilters(); renderGrid(); });
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   function renderFilters() {
@@ -24,9 +38,9 @@
     for (const kind of kinds) {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = kind === "all" ? "all" : kind + "s";
+      b.textContent = label(kind);
       b.setAttribute("aria-pressed", String(kind === active));
-      b.onclick = () => { active = kind; renderFilters(); renderGrid(); };
+      b.onclick = () => choose(kind);
       filters.appendChild(b);
     }
   }
@@ -61,4 +75,6 @@
 
   renderFilters();
   renderGrid();
+  // a shared link to a collection opens at the grid
+  if (active !== "all") document.getElementById("all").scrollIntoView();
 })();
