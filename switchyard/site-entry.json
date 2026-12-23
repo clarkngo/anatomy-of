@@ -1,0 +1,25 @@
+{
+  "anatomies": {
+    "slug": "switchyard",
+    "title": "multi-agent orchestration",
+    "kind": "system",
+    "summary": "A rail switchyard: a signal box with no tools reads each request, throws the points and sends it to one specialist's siding, where only that agent's tools stand. Count the model calls the routing and hand-offs add, and drop routing to 60% to see what a misroute costs.",
+    "parts": 6,
+    "thumb": "switchyard/thumb.svg"
+  },
+  "predict": {
+    "q": "A coordinator routes requests to orders, catalog and reports specialists. Its routing accuracy drops from 92% to 60%. What happens to the team's cost per task?",
+    "choices": [
+      "It falls: misrouted requests stop early",
+      "It stays the same: every request still pays for routing, the hand-off and the specialist's calls",
+      "It rises: the coordinator retries until it routes right"
+    ],
+    "answer": 1,
+    "try": "Send request 2 at 92%, then set routing to 60% and send it again. Watch the call counter on the signal box.",
+    "why": "The routing call, the hand-off and the specialist's two calls are spent whether the route is right or wrong, so a misroute costs the same 4 calls and the answer fails. Worse routing lowers true success without lowering cost, and only scenarios that check the answer show it."
+  },
+  "path": {
+    "after": "trace-recorder",
+    "why": "Builds on the agent trace: split one agent into a coordinator and specialists, and count the extra model calls each request now makes before you measure whether the team is worth it."
+  }
+}
