@@ -1479,5 +1479,22 @@ if (still.matches) calmPose();
 else { setScene(TOUR[0][0], TOUR[0][1]); prime(); update(0, true); place(); }
 </script>
 </div>
-
+<style>
+.lp{margin:40px 0 0;padding:18px 0 0;border-top:1px solid var(--border,var(--anatomy-faint));font:14px/1.5 ui-monospace,Menlo,monospace;color:var(--muted,var(--anatomy-muted))}
+.lp p{margin:0 0 6px}
+.lp-step{text-transform:uppercase;letter-spacing:.06em;font-size:12px}
+.lp-why{color:var(--text,var(--anatomy-text));font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.lp-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0 10px}
+.lp a{color:var(--text,var(--anatomy-text));text-decoration:none}
+.lp a:hover{text-decoration:underline;text-underline-offset:3px}
+.lp-links a[rel="next"]{margin-left:auto;text-align:right}
+.lp-all{font-size:12px}
+.lp+.lp{margin-top:24px}
+.lp[hidden]{display:none}
+</style><nav class="lp" data-path="ai440" aria-label="AI 440: Digital Twins and Physical AI learning path">
+<p class="lp-step">AI 440: Digital Twins and Physical AI · Module 1 · step 1 of 4</p>
+<p class="lp-why">Start here: a twin hears its machine through MQTT topics, and a reading that stops arriving goes stale.</p>
+<div class="lp-links"><a rel="next" href="../pinn-balance/?path=ai440">next: physics-informed loss →</a></div>
+<a class="lp-all" href="../?c=ai440">See the whole AI 440 path</a>
+</nav>
 </main></body></html>

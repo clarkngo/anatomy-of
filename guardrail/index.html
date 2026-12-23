@@ -1516,10 +1516,18 @@ place();
 .lp a:hover{text-decoration:underline;text-underline-offset:3px}
 .lp-links a[rel="next"]{margin-left:auto;text-align:right}
 .lp-all{font-size:12px}
-</style><nav class="lp" aria-label="Learning path">
-<p class="lp-step">Learning path · step 10 of 16</p>
+.lp+.lp{margin-top:24px}
+.lp[hidden]{display:none}
+</style><nav class="lp" data-path="ai410" aria-label="AI 410: AI Engineering learning path">
+<p class="lp-step">AI 410: AI Engineering · Module 3 · step 8 of 12</p>
 <p class="lp-why">Builds on tool calling: check each call before it runs, and send the error back to the model.</p>
-<div class="lp-links"><a rel="prev" href="../state-drawers/">← back: agent memory</a><a rel="next" href="../job-queue/">next: a job queue →</a></div>
-<a class="lp-all" href="../?c=path">See the whole path</a>
+<div class="lp-links"><a rel="prev" href="../rag-pipeline/?path=ai410">← back: a RAG pipeline</a><a rel="next" href="../job-queue/?path=ai410">next: a job queue →</a></div>
+<a class="lp-all" href="../?c=ai410">See the whole AI 410 path</a>
 </nav>
+<nav class="lp" data-path="ai430" aria-label="AI 430: MLOps and AgentOps learning path">
+<p class="lp-step">AI 430: MLOps and AgentOps · Module 4 · step 8 of 9</p>
+<p class="lp-why">Builds on the trace: check each tool call before it runs, and send the error back to the model instead of running it.</p>
+<div class="lp-links"><a rel="prev" href="../timing-board/?path=ai430">← back: Agent eval report</a><a rel="next" href="../prompt-injection/?path=ai430">next: prompt injection →</a></div>
+<a class="lp-all" href="../?c=ai430">See the whole AI 430 path</a>
+</nav><script>(function(){var p=new URLSearchParams(location.search).get("path"),n=document.querySelectorAll(".lp[data-path]");if(p&&[].some.call(n,function(e){return e.dataset.path===p}))n.forEach(function(e){if(e.dataset.path!==p)e.hidden=true})})()</script>
 </main></body></html>

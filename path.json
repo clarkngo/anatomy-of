@@ -1,18 +1,63 @@
 [
-  { "slug": "tokens", "why": "Start here: a model never sees text, only tokens, and only as many as fit in its context window." },
-  { "slug": "language-model-bench", "why": "Builds on tokens: the model reads the whole context and scores every candidate for the next token." },
-  { "slug": "embeddings", "why": "Builds on tokens: a text becomes a vector, so texts that mean the same thing land close together." },
-  { "slug": "rag-pipeline", "why": "Builds on embeddings: find the chunks nearest the question and put them in the model's context." },
-  { "slug": "retrieval-sieve", "why": "Builds on the RAG pipeline: score the retrieved chunks themselves, by how much of what came back was useful and how much of what was needed came back." },
-  { "slug": "tool-calling", "why": "Builds on the language model: the model writes a call slip, and only your app runs the function." },
-  { "slug": "mcp", "why": "Builds on tool calling: the same call slip, but the host finds its tools through MCP servers and carries each call over one standard plug." },
-  { "slug": "agentic-loop", "why": "Builds on tool calling: call, read the result, call again, until the model answers or max_steps stops it." },
-  { "slug": "state-drawers", "why": "Builds on the agentic loop: state carries what the agent knows from one turn to the next, and its prefix decides who sees a key and for how long." },
-  { "slug": "guardrail", "why": "Builds on tool calling: check each call before it runs, and send the error back to the model." },
-  { "slug": "job-queue", "why": "Builds on the RAG pipeline: ingesting a document is slow, so the API hands back a job_id at once and a separate worker does the work." },
-  { "slug": "prompt-injection", "why": "Builds on the agentic loop: fetched text rides the same channel as your instructions, so it can give orders." },
-  { "slug": "trace-recorder", "why": "Builds on the agentic loop: record every model call and tool call of a run, so you can find the first step that went wrong, even when nothing errors." },
-  { "slug": "switchyard", "why": "Builds on the agent trace: split one agent into a coordinator and specialists, and count the extra model calls each request now makes before you measure whether the team is worth it." },
-  { "slug": "evals", "why": "Ties it together: measure every change on a golden set before you ship it." },
-  { "slug": "timing-board", "why": "Builds on evals: once a judge grades every scenario, report success rate, cost per task and p50/p95 latency, and check the judge against your own grades before you trust the success rate." }
+  {
+    "id": "ai410",
+    "title": "AI 410: AI Engineering",
+    "url": "https://cityuseattle.github.io/ai410/",
+    "steps": [
+      { "slug": "tokens", "module": 1, "why": "Start here: a model never sees text, only tokens, and only as many as fit in its context window." },
+      { "slug": "language-model-bench", "module": 1, "why": "Builds on tokens: the model reads the whole context and scores every candidate for the next token." },
+      { "slug": "tool-calling", "module": 1, "why": "Builds on the language model: the model writes a call slip, and only your app runs the function." },
+      { "slug": "agentic-loop", "module": 1, "why": "Builds on tool calling: call, read the result, call again, until the model answers or max_steps stops it." },
+      { "slug": "full-stack-app", "module": 1, "why": "Builds on the agentic loop: the agent lives in a backend, so follow one request through the router, auth, the cache and the database behind it." },
+      { "slug": "embeddings", "module": 2, "why": "Builds on tokens: a text becomes a vector, so texts that mean the same thing land close together." },
+      { "slug": "rag-pipeline", "module": 2, "why": "Builds on embeddings: find the chunks nearest the question and put them in the model's context." },
+      { "slug": "guardrail", "module": 3, "why": "Builds on tool calling: check each call before it runs, and send the error back to the model." },
+      { "slug": "job-queue", "module": 3, "why": "Builds on the RAG pipeline: ingesting a document is slow, so the API hands back a job_id at once and a separate worker does the work." },
+      { "slug": "push-chain", "module": 4, "why": "Builds on the job queue: when the worker finishes, tell the phone, instead of making the app ask again and again." },
+      { "slug": "trace-recorder", "module": 4, "why": "Builds on the agentic loop: record every model call and tool call of a run, so you can find the first step that went wrong, even when nothing errors." },
+      { "slug": "evals", "module": 4, "why": "Ties it together: measure every change on a golden set before you ship it." }
+    ]
+  },
+  {
+    "id": "ai420",
+    "title": "AI 420: Agentic AI",
+    "url": "https://cityuseattle.github.io/ai420/",
+    "steps": [
+      { "slug": "tool-calling", "module": 1, "why": "Start here: an agent is a model that writes call slips, and only your code runs the function." },
+      { "slug": "agentic-loop", "module": 1, "why": "Builds on tool calling: call, read the result, call again, until the model answers or max_steps stops it." },
+      { "slug": "mcp", "module": 2, "why": "Builds on tool calling: the same call slip, but the host finds its tools through MCP servers and carries each call over one standard plug." },
+      { "slug": "state-drawers", "module": 2, "why": "Builds on the agentic loop: state carries what the agent knows from one turn to the next, and its prefix decides who sees a key and for how long." },
+      { "slug": "trace-recorder", "module": 3, "why": "Builds on the agentic loop: record every model call and tool call of a run, so you can find the first step that went wrong, even when nothing errors." },
+      { "slug": "switchyard", "module": 4, "why": "Builds on the agent trace: split one agent into a coordinator and specialists, and count the extra model calls each request now makes before you measure whether the team is worth it." },
+      { "slug": "evals", "module": 4, "why": "Builds on the agent trace: grade the agent on a fixed set of scenarios, so you can tell whether a change made it better." },
+      { "slug": "timing-board", "module": 4, "why": "Builds on evals: once a judge grades every scenario, report success rate, cost per task and p50/p95 latency, and check the judge against your own grades before you trust the success rate." }
+    ]
+  },
+  {
+    "id": "ai430",
+    "title": "AI 430: MLOps and AgentOps",
+    "url": "https://cityuseattle.github.io/ai430/",
+    "steps": [
+      { "slug": "model-registry", "module": 1, "why": "Start here: every trained model is registered as a numbered version, and serving loads whichever one the champion alias points at." },
+      { "slug": "evals", "module": 2, "why": "Builds on the registry: before a new version gets the alias, score it on a golden set against the one serving now." },
+      { "slug": "release-gate", "module": 2, "why": "Builds on evals: CI tests every change, the eval gate passes only a candidate that beats what's deployed, and a bad release rolls back a version." },
+      { "slug": "trace-recorder", "module": 3, "why": "Builds on the release gate: once it ships, record every model call and tool call of a run, so you can find the first step that went wrong." },
+      { "slug": "drift-scale", "module": 3, "why": "Builds on the release gate: a model that passed can still go stale, when the inputs shift (data drift) or what they mean shifts (concept drift)." },
+      { "slug": "retrieval-sieve", "module": 3, "why": "Builds on the trace: for a RAG system, score the retrieved chunks themselves, by how much of what came back was useful and how much of what was needed came back." },
+      { "slug": "timing-board", "module": 3, "why": "Builds on the trace: report success rate, cost per task and p50/p95 latency from the runs, and check the judge against your own grades." },
+      { "slug": "guardrail", "module": 4, "why": "Builds on the trace: check each tool call before it runs, and send the error back to the model instead of running it." },
+      { "slug": "prompt-injection", "module": 4, "why": "Builds on the guardrail: fetched text rides the same channel as your instructions, so it can give orders the guardrail has to catch." }
+    ]
+  },
+  {
+    "id": "ai440",
+    "title": "AI 440: Digital Twins and Physical AI",
+    "url": "https://cityuseattle.github.io/ai440/",
+    "steps": [
+      { "slug": "mqtt-sorter", "module": 1, "why": "Start here: a twin hears its machine through MQTT topics, and a reading that stops arriving goes stale." },
+      { "slug": "pinn-balance", "module": 2, "why": "Builds on the live readings: a physics-informed network is pulled toward the few sensor readings it has and held to the heat equation between them." },
+      { "slug": "domain-randomizer", "module": 3, "why": "Builds on the model: train in simulation across many frictions and masses, so the policy still works on the real machine it never saw." },
+      { "slug": "safety-envelope", "module": 4, "why": "Builds on the simulator: map the what-if cases before acting, block any setpoint outside the safe envelope, and stop and call a person when a sensor sticks." }
+    ]
+  }
 ]
