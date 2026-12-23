@@ -1,0 +1,25 @@
+{
+  "anatomies": {
+    "slug": "retrieval-sieve",
+    "title": "retrieval metrics",
+    "kind": "system",
+    "summary": "A sieve shaker for one benchmark question: its nearest chunks are tiles sized by similarity rank, the needed ones are lit, and the screen is top-k. Sift at top-k 3, 5 or 10 and two dials read context precision (how much of what came back was useful) and context recall (how much of what was needed came back).",
+    "parts": 6,
+    "thumb": "retrieval-sieve/thumb.svg"
+  },
+  "predict": {
+    "q": "Raise top-k from 3 to 10. What happens to context precision and context recall?",
+    "choices": [
+      "Both rise: more context is always better",
+      "Recall rises and precision falls",
+      "Precision rises and recall falls"
+    ],
+    "answer": 1,
+    "try": "Sift at top-k 3, then at 10, and watch both dials.",
+    "why": "A bigger top-k catches more of the chunks the answer needs, so recall rises. But most of the extra chunks aren't needed, so precision falls. In the course benchmark, going from 3 to 10 lifted recall from 0.71 to 0.86 and added about 2,000 prompt tokens to every request."
+  },
+  "path": {
+    "after": null,
+    "why": "Builds on the RAG pipeline: score the retrieved chunks themselves, by how much of what came back was useful and how much of what was needed came back."
+  }
+}
