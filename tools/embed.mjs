@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as k from "./anatomy/kit/iso-kit.mjs";
 import { pathNav } from "./path.mjs";
+import { predictCard } from "./predict.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "..");
@@ -165,6 +166,7 @@ export function page(slug, html, { title, lede, credit = "" }) {
   const body = `<main class="pc-page iso" data-theme="${theme}"><style>${PAGE_CSS}</style>
 <nav class="pc-nav"><a href="../">← anatomy/of</a></nav>
 <header class="pc-head"><h1>${title}</h1><p>${lede}</p>${credit ? `<p>${credit}</p>` : ""}</header>
+${predictCard(slug)}
 ${html.replace("<details>", "<details open>")}
 ${pathNav(slug)}
 </main>`;

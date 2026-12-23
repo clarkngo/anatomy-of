@@ -11,6 +11,7 @@ import { kitScript } from "../tools/anatomy/scripts/inline-kit.mjs";
 import { EXPAND_BUTTON, EXPAND_CSS, EXPAND_JS } from "../tools/expand.mjs";
 import { CONTRAST_CSS } from "../tools/contrast.mjs";
 import { pathNav } from "../tools/path.mjs";
+import { predictCard } from "../tools/predict.mjs";
 import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -1035,6 +1036,7 @@ const attnTable = `<h2>Inside a layer · attention</h2><p class="tip">Each row i
 const body = `<style>${CONTRAST_CSS}${ARTICLE_CSS}${EXPAND_CSS}</style>
 <nav class="pc-nav"><a href="../">← anatomy/of</a><span class="pc-versions">version <a href="../language-model-computer/">computer</a> · <a href="../language-model/">tower</a> · <a href="../language-model-bench/" aria-current="page">bench</a></span></nav>
 <header class="pc-head"><h1>Anatomy of a language model</h1><p>It doesn't plan a sentence. It picks one next word, from odds it works out fresh each time, and then does it again.</p></header>
+${predictCard("language-model-bench")}
 <div class="pc-stick">${plateBody}
 <section class="pc-parts"><h2>The parts</h2><p class="tip">Point at a part to find it in the figure; click it to step the machine to it.</p><ol>${PARTS.map(({ id, title, text }, index) => `<li><div class="pc-part" data-select="${id}" tabindex="0" role="button" aria-label="${title}: show it in the figure"><span class="num">${String(index + 1).padStart(2, "0")}</span><h3>${title}</h3><p>${text}</p></div></li>`).join("")}</ol>${odds}${layerClose}${attnTable}</section></div>
 <div class="pc-path">${pathNav("language-model-bench")}</div>`;

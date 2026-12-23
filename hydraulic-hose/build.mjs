@@ -9,6 +9,7 @@ import * as G from "../tools/anatomy/kit/lathe.mjs";
 import { kitBundle } from "../tools/kit-bundle.mjs";
 import { EXPAND_BUTTON, EXPAND_CSS, EXPAND_JS } from "../tools/expand.mjs";
 import { CONTRAST_CSS } from "../tools/contrast.mjs";
+import { predictCard } from "../tools/predict.mjs";
 import { hoseSvg } from "./hose.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -532,6 +533,7 @@ const ARTICLE_CSS = `
 const body = `<style>${CONTRAST_CSS}${ARTICLE_CSS}${EXPAND_CSS}</style>
 <nav class="pc-nav"><a href="../">← anatomy/of</a></nav>
 <header class="pc-head"><h1>Anatomy of a hydraulic hose</h1><p>It looks like a rubber tube. The rubber only seals; two layers of steel wire do the holding.</p></header>
+${predictCard("hydraulic-hose")}
 ${plateBody}
 <section class="pc-parts"><h2>The parts</h2><p class="tip">Point at a part to find it in the figure; click it to take the hose apart down to it.</p><ol>${PARTS.map(({ id, title, text }, index) => `<li><div class="pc-part" data-select="${id}" tabindex="0" role="button" aria-label="${title}: show it in the figure"><span class="num">${String(index + 1).padStart(2, "0")}</span><h3>${title}</h3><p>${text}</p></div></li>`).join("")}</ol></section>`;
 
