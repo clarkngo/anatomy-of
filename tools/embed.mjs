@@ -12,6 +12,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as k from "./anatomy/kit/iso-kit.mjs";
+import { pathNav } from "./path.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "..");
@@ -165,6 +166,7 @@ export function page(slug, html, { title, lede, credit = "" }) {
 <nav class="pc-nav"><a href="../">← anatomy/of</a></nav>
 <header class="pc-head"><h1>${title}</h1><p>${lede}</p>${credit ? `<p>${credit}</p>` : ""}</header>
 ${html.replace("<details>", "<details open>")}
+${pathNav(slug)}
 </main>`;
   const out = `<!doctype html><html lang="en" data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>${k.ISO_CSS}</style></head><body class="iso" data-theme="${theme}">${body}</body></html>`;
   writeFileSync(join(dir, dark ? "dark.html" : "index.html"), out);

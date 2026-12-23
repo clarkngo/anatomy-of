@@ -1,0 +1,11 @@
+[
+  { "slug": "tokens", "why": "Start here: a model never sees text, only tokens, and only as many as fit in its context window." },
+  { "slug": "language-model-bench", "why": "Builds on tokens: the model reads the whole context and scores every candidate for the next token." },
+  { "slug": "embeddings", "why": "Builds on tokens: a text becomes a vector, so texts that mean the same thing land close together." },
+  { "slug": "rag-pipeline", "why": "Builds on embeddings: find the chunks nearest the question and put them in the model's context." },
+  { "slug": "tool-calling", "why": "Builds on the language model: the model writes a call slip, and only your app runs the function." },
+  { "slug": "agentic-loop", "why": "Builds on tool calling: call, read the result, call again, until the model answers or max_steps stops it." },
+  { "slug": "guardrail", "why": "Builds on tool calling: check each call before it runs, and send the error back to the model." },
+  { "slug": "prompt-injection", "why": "Builds on the agentic loop: fetched text rides the same channel as your instructions, so it can give orders." },
+  { "slug": "evals", "why": "Ties it together: measure every change on a golden set before you ship it." }
+]

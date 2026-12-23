@@ -1576,4 +1576,20 @@ tapeEl.innerHTML = "";
 reset(true);
 </script>
 </div>
+<style>
+.lp{margin:40px 0 0;padding:18px 0 0;border-top:1px solid var(--border,var(--anatomy-faint));font:14px/1.5 ui-monospace,Menlo,monospace;color:var(--muted,var(--anatomy-muted))}
+.lp p{margin:0 0 6px}
+.lp-step{text-transform:uppercase;letter-spacing:.06em;font-size:12px}
+.lp-why{color:var(--text,var(--anatomy-text));font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.lp-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0 10px}
+.lp a{color:var(--text,var(--anatomy-text));text-decoration:none}
+.lp a:hover{text-decoration:underline;text-underline-offset:3px}
+.lp-links a[rel="next"]{margin-left:auto;text-align:right}
+.lp-all{font-size:12px}
+</style><nav class="lp" aria-label="Learning path">
+<p class="lp-step">Learning path · step 1 of 9</p>
+<p class="lp-why">Start here: a model never sees text, only tokens, and only as many as fit in its context window.</p>
+<div class="lp-links"><a rel="next" href="../language-model-bench/">next: a language model →</a></div>
+<a class="lp-all" href="../?c=path">See the whole path</a>
+</nav>
 </main></body></html>
