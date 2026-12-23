@@ -41,6 +41,9 @@ const DIAL = { x: -64, y: 69, r: 10.5, z: PANEL_H + 1.2 };
 const LAMP = { sent: -36, blocked: -22, stop: -8 };
 const RELAY = { x: 48, y: 6, w: 20, d: 14, h: 7 };
 const BEACON = { x: 66, y: -40 };
+const WATCH = { x: 38, y: 34, w: 16, d: 18, h: 6, r: 5.2, lim: 20, span: 30 }; // r2's sensor watchdog: minutes unchanged
+const WATCH_C = [WATCH.x, WATCH.y - 2.2];
+const wdeg = (m) => (-135 + (m / WATCH.span) * 270) * Math.PI / 180;
 const deg = (t) => (-135 + ((t - SP.d0) / (SP.d1 - SP.d0)) * 270) * Math.PI / 180;
 
 const P = k.fitProjection(
@@ -164,10 +167,27 @@ const lens = () => S(k.cylinder(BEACON.x, BEACON.y, 4.6, 15.8, 8, P, 28), { tone
 const cap = () => S(k.cylinder(BEACON.x, BEACON.y, 5.2, 23.8, 1.6, P, 28, 0.4), { tone: "mid" }) +
   L(k.ring(BEACON.x, BEACON.y, 3.4, 25.4, P, 24), { tone: "faint" }) + topText(BEACON.x, BEACON.y + 1, 25.4, "ALERT", 1.7, "lo", "middle");
 const cables = () =>
+  k.wireSvg(at([WATCH.x, PANEL.y + 1.5, PANEL_H]), at([WATCH.x, WATCH.y + WATCH.d / 2, 3]), { tone: "lo", size: 1 }) +
   k.wireSvg(at([RELAY.x, PANEL.y + 1.5, PANEL_H]), at([RELAY.x, RELAY.y + RELAY.d / 2, 3.5]), { tone: "lo", size: 1 }) +
   k.wireSvg(at([BEACON.x, PANEL.y + 1.5, PANEL_H]), at([BEACON.x, BEACON.y + 7, 1.2]), { tone: "lo", size: 1 }) +
   k.wireSvg(at([RELAY.x, RELAY.y - RELAY.d / 2, 3.5]), at([RELAY.x, PLATE.y + 6, 2.5]), { tone: "lo", size: 1 });
 const outlet = () => S(k.slabOf({ x: RELAY.x - 3, y: PLATE.y + 2.6, w: 6, d: 3.4, r: 0.4 }, 0, 4.6, P, 1), { tone: "mid" });
+
+// ---------- r2's sensor watchdog: a timer that runs while the reading doesn't change ----------
+function watchdog() {
+  const b = box(WATCH.x, WATCH.y, WATCH.w, WATCH.d, 1), z = WATCH.h, [x, y] = WATCH_C;
+  const out = [S(k.slabOf(b, 0, z, P, 2, 0.5), { tone: "mid", inner: L(k.sideSeam(b, 2.2, P, 2), { tone: "faint" }) })];
+  out.push(S(k.cylinder(x, y, WATCH.r + 0.8, z, 0.6, P, 32, 0.2), { tone: "mid" }));
+  const zt = z + 0.6, t = k.radialTicks(x, y, WATCH.r - 0.6, 6, 2, zt, [0.7, 1.3], P, wdeg(0), wdeg(WATCH.span) - wdeg(0));
+  out.push(L(k.ring(x, y, WATCH.r - 0.6, zt, P, 32), { tone: "faint" }) + L(t.minor, { tone: "lo" }) + L(t.major, { tone: "mid" }));
+  for (const m of [0, 20]) { const a = wdeg(m), rr = WATCH.r + 2.2; out.push(topText(x + Math.sin(a) * rr, y - Math.cos(a) * rr + 0.6, z, String(m), 1.5, "lo", "middle")); }
+  // the reading window
+  const win = { x: WATCH.x - 6.5, y: WATCH.y + 4.4, w: 13, d: 3.8, r: 0.4 };
+  out.push(S(k.slabOf(win, z, 0.3, P, 1), { tone: "lo", crease: "none" }));
+  out.push(topText(win.x + win.w / 2, win.y + 2.9, z + 0.3, "r2 —", 1.8, "hi", "middle", " data-wread"));
+  out.push(screws(k.corners(b, 1.2), z, 0.3));
+  return out.join("");
+}
 
 // ---------- the panel ----------
 function panel() {
@@ -209,7 +229,7 @@ function panel() {
   out.push(topText(lp.x + 2.2, lp.y + 9.6, zt, "one change per room / 10 min", 1.6, "lo"));
   out.push(topText(lp.x + 2.2, lp.y + 12.2, zt, "sensor vs twin > 3 °C: stop", 1.6, "lo"));
   out.push(screws(k.corners(lp, 1.2), zt, 0.3));
-  for (const x of [RELAY.x, BEACON.x]) out.push(S(k.cylinder(x, PANEL.y + 1.5, 1.6, z, 0.8, P, 16), { tone: "lo" }));
+  for (const x of [WATCH.x, RELAY.x, BEACON.x]) out.push(S(k.cylinder(x, PANEL.y + 1.5, 1.6, z, 0.8, P, 16), { tone: "lo" }));
   out.push(screws(k.corners(PANEL, 2.6), z, 0.4));
   return out.join("");
 }
@@ -242,6 +262,7 @@ const BODY = [
   part("beacon", beacon() + `<g data-lens>${lens()}</g>` + cap()),
   part("relay", relay() + `<g data-plunger>${plunger()}</g>`),
   part("map", bed() + `<g data-prints>${staticPrints()}</g>`),
+  part("watchdog", watchdog() + `<g data-whand></g>`),
   part("fence", `<g data-fence></g>`),
   part("gantry", `<g data-bridge${park(0, 0)}>${bridge()}</g><g data-pin${park(PIN.up)}>${pin()}</g><g data-tripsw></g><g data-head${park()}>${head()}</g>`),
   part("dial", panel() + `<g data-pointer></g><g>${knob()}</g>`),
@@ -255,17 +276,18 @@ const PARTS = [
   { id: "gantry", act: 1, title: "Gantry head", fact: "a sweep, not a spot-check: every cell is visited", text: "The head visits every cell and prints what the twin found there. Tested one at a time, 38 °C, a failed unit and a full floor are each fine; only the sweep runs them together. Later the head's roller follows the afternoon across the map." },
   { id: "fence", act: 3, title: "Limit-switch fence", fact: "the envelope: states the sweep showed safe", text: "Fence rails rise around the cells where no room went above 27 °C. Every number in an envelope should point to a sweep result: outside what was tested isn't inside the envelope. A roller that reaches a rail trips its switch." },
   { id: "dial", act: 5, title: "Setpoint dial", fact: "state limit 20–26 °C · step ≤ 2 °C · 10 min per room", text: "The agent proposes setpoints; the envelope is code outside the agent, in a before_tool_callback, so its reasoning can't talk its way past the stop pins at 20 and 26 °C. A request to pre-cool every room to 16 °C stops at the pin and is blocked." },
+  { id: "watchdog", act: 6, title: "Sensor watchdog", fact: "stop and alert: a sensor unchanged for 20 min in a heat wave", text: "A timer that runs while r2's reading doesn't change. A real sensor drifts every few minutes; one stuck at 22 °C on a heat-wave afternoon does not. At 20 minutes the watchdog trips stop and alert, so the twin's false calm can't carry a setpoint change past the envelope. Without it, the lecture's log shows r2 raised to 25 °C, allowed, while r2 overheated." },
   { id: "relay", act: 4, title: "MQTT relay", fact: "allowed: the set_setpoint call goes out over MQTT", text: "Only a proposal the envelope allows reaches the building: the relay presses and the setpoint goes out over MQTT. Every proposal, sent or not, is logged with the twin's state, the verdict and the reason." },
-  { id: "beacon", act: 6, title: "Alert beacon", fact: "stop and alert: the agent stops, a person is told", text: "When the building is in a state the sweep showed fails, or a sensor and the twin's prediction differ by more than 3 °C, the agent stops acting and a person is told. A stop that tells no one just leaves the room hot." },
+  { id: "beacon", act: 7, title: "Alert beacon", fact: "stop and alert: the agent stops, a person is told", text: "When the building is in a state the sweep showed fails, or a sensor and the twin's prediction differ by more than 3 °C, the agent stops acting and a person is told. A stop that tells no one just leaves the room hot." },
 ];
 
 const unit = (v) => { const o = at([0, 0, 0]); const p = at(v); return [p[0] - o[0], p[1] - o[1]]; };
 const DATA = {
-  P, W, H, TO, CAP, OCC, GRID, SP, G, BED_H, PARK, PIN, DIAL, LAMP,
+  P, W, H, TO, CAP, OCC, GRID, SP, G, BED_H, PARK, PIN, DIAL, LAMP, WATCH, WATCH_C,
   parts: Object.fromEntries(PARTS.map(({ id, act, fact }) => [id, { act, fact }])),
   E: { x: unit([1, 0, 0]), y: unit([0, 1, 0]), z: unit([0, 0, 1]) },
   callAt: {
-    relay: at([RELAY.x - 4.5, RELAY.y, RELAY.h + 3]), beacon: at([BEACON.x, BEACON.y, 22]),
+    relay: at([RELAY.x - 4.5, RELAY.y, RELAY.h + 3]), beacon: at([BEACON.x, BEACON.y, 22]), watch: at([WATCH_C[0], WATCH_C[1], WATCH.h + 1]),
     dial: at([DIAL.x, DIAL.y - 4, DIAL.z + 1]), lamps: Object.fromEntries(Object.entries(LAMP).map(([key, x]) => [key, at([x, ROW_Y, PANEL_H + 1.1])])),
   },
 };
@@ -284,6 +306,7 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 const q = (s) => stage.querySelector(s);
 const all = (s, key) => Object.fromEntries([...stage.querySelectorAll(s)].map((e) => [e.dataset[key], e]));
 const printsEl = q("[data-prints]"), fenceEl = q("[data-fence]"), tripEl = q("[data-tripsw]"), bridgeEl = q("[data-bridge]"), headEl = q("[data-head]"), pinEl = q("[data-pin]");
+const whandEl = q("[data-whand]"), wreadEl = q("[data-wread]");
 const pointerEl = q("[data-pointer]"), plungerEl = q("[data-plunger]"), lensEl = q("[data-lens]");
 const lamps = all("[data-lamp]", "lamp"), occLamps = all("[data-occ]", "occ");
 const groups = [...stage.querySelectorAll("[data-part]")];
@@ -364,6 +387,16 @@ function fenceSvg(rise, tripEdge) {
   for (const q of posts.values()) items.push([depthOf([q[0], q[1], z], D.P) + 0.02, solidSvg(cylinder(q[0], q[1], 1, z, h + 0.8, D.P, 14), { tone: "lo" })]);
   return [items.sort((a, b) => a[0] - b[0]).map((i) => i[1]).join(""), trip.map((i) => i[1]).join("")];
 }
+function whandSvg(m) {
+  const [x, y] = D.WATCH_C, z = D.WATCH.h + 0.6, wd = (v) => (-135 + (v / D.WATCH.span) * 270) * Math.PI / 180;
+  const a = wd(m), len = D.WATCH.r - 1.2, w = 0.55, sx = Math.sin(a), sy = -Math.cos(a), px = Math.cos(a), py = Math.sin(a), hit = m >= D.WATCH.lim;
+  const pts = [[x + px * w, y + py * w], [x + sx * len + px * 0.2, y + sy * len + py * 0.2], [x + sx * len - px * 0.2, y + sy * len - py * 0.2], [x - px * w, y - py * w]];
+  // the trip pin sits just past the 20-minute mark, where the hand meets it
+  const b = wd(D.WATCH.lim) + 0.12, rr = D.WATCH.r - 2.4, pxx = x + Math.sin(b) * rr, pyy = y - Math.cos(b) * rr;
+  const items = [[depthOf([x + sx * len * 0.5, y + sy * len * 0.5, z], D.P), solidSvg(extrude(pts, z, 0.5, D.P), { tone: "hi", lit: hit })],
+    [depthOf([pxx, pyy, z], D.P), solidSvg(cylinder(pxx, pyy, 0.6, z, 1.4, D.P, 12), { tone: "lo", lit: hit })]];
+  return items.sort((p, q) => p[0] - q[0]).map((i) => i[1]).join("") + solidSvg(cylinder(x, y, 1.1, z + 0.5, 0.6, D.P, 14), { tone: "mid" });
+}
 function pointerSvg(t) {
   const a = deg(t), z = D.DIAL.z + 0.5, len = D.DIAL.r - 1.6, w = 0.75;
   const sx = Math.sin(a), sy = -Math.cos(a), px = Math.cos(a), py = Math.sin(a);
@@ -377,13 +410,13 @@ function pointerSvg(t) {
 }
 
 // ---------- steps ----------
-const STEPS = 6;
+const STEPS = 7;
 let ph = 0, selected = null;
 // the machine's state, eased toward each step's goal
-const M = { sweep: 0, hx: D.PARK[0], hy: D.PARK[1], lift: 1, u: 0, onRoute: false, fence: 0, dial: 24, plunger: 0, hold: 0 };
+const M = { sweep: 0, hx: D.PARK[0], hy: D.PARK[1], lift: 1, u: 0, onRoute: false, fence: 0, dial: 24, plunger: 0, hold: 0, watch: 0 };
 function goal() {
   const trip = routeTrip();
-  const uEnd = ph >= 6 ? ROUTE.length - 1 : ph >= 4 ? 1 : 0;
+  const uEnd = ph >= 7 ? ROUTE.length - 1 : ph >= 4 ? 1 : 0;
   const stopAt = trip && trip.dist < uEnd ? trip.dist : uEnd;
   const tripped = ph >= 4 && trip && trip.dist < uEnd;
   const blockedTry = ph === 5 && !tripped;
@@ -434,6 +467,11 @@ function update(dt, calm) {
   // the fence rises after the sweep
   M.fence = calm ? (ph >= 3 ? 1 : 0) : follow(M.fence, ph >= 3 ? 1 : 0, 3.4, dt, 0.005);
   if (M.fence !== (ph >= 3 ? 1 : 0)) busy = true;
+  // the watchdog runs once r2's sensor sticks, until it reaches the 20-minute pin
+  const wGoal = ph >= 6 ? D.WATCH.lim : 0;
+  M.watch = calm ? wGoal : M.watch < wGoal ? Math.min(wGoal, M.watch + dt * 8) : follow(M.watch, wGoal, 6, dt, 0.05);
+  if (M.watch !== wGoal) busy = true;
+  const stuck = ph >= 6 && M.watch >= D.WATCH.lim;
   // the dial: a blocked request swings to the stop pin, holds, then springs back
   const arrived = !(ph >= 4) || (M.onRoute && M.u === g.uEnd);
   if (g.blocked && arrived) { blockT += calm ? 9 : dt; if (blockT < 1.6) busy = true; } else blockT = 0;
@@ -462,8 +500,11 @@ function update(dt, calm) {
   setT(plungerEl, mv(0, 0, -1.8 * M.plunger));
   setLit(lamps.sent, g.sent && M.plunger > 0.5);
   setLit(lamps.blocked, g.blocked && arrived && (calm || blockT > 0.5));
-  setLit(lamps.stop, tripNow);
-  setLit(lensEl, tripNow);
+  const wk = M.watch.toFixed(2);
+  if (whandEl._k !== wk) { whandEl._k = wk; whandEl.innerHTML = whandSvg(M.watch); }
+  setText(wreadEl, ph >= 6 ? "r2 22.0 °C" : "r2 —");
+  setLit(lamps.stop, tripNow || stuck);
+  setLit(lensEl, tripNow || stuck);
   D.OCC.forEach((p, i) => setLit(occLamps[i], i === occIx));
   return busy;
 }
@@ -478,6 +519,7 @@ function stateText() {
     case 3: return "envelope: the cells that never went above 27 °C";
     case 4: return g.tripped ? "38 °C · 100%: outside the envelope · stop & alert" : "38 °C peak · both units · r2 24 → 23 °C · sent";
     case 5: return g.tripped ? "stopped · the pre-cool request is held" : "pre-cool to 16 °C · outside 20–26 °C · blocked";
+    case 6: return M.watch < D.WATCH.lim ? "r2 stuck at 22.0 °C · unchanged " + Math.round(M.watch) + " min" : "r2 unchanged 20 min · stop & alert · r2 → 25 °C held";
     default: return "14:00 · a unit fails · " + dest() + " · stop & alert";
   }
 }
@@ -485,16 +527,17 @@ function stepText() {
   const g = goal(), gr = grid(), p = D.OCC[occIx];
   switch (ph) {
     case 0: return "Floor 3, a heat-wave afternoon, " + p + " people. Press → to run the sweep.";
-    case 1: return "Step 1 of 6: the sweep. Every outside peak with every HVAC capacity, worst of 10 seeds, minutes the worst room spends above 27 °C.";
-    case 2: return "Step 2 of 6: 38 °C with both units, " + gr[0][2] + " minutes. One failed unit at 34 °C, " + gr[2][1] + " minutes. Both together, " + gr[2][2] + " minutes: a combined failure.";
-    case 3: return "Step 3 of 6: limit-switch rails rise around every cell that never went above 27 °C. That is the envelope.";
-    case 4: return "Step 4 of 6: " + (g.tripped ? "the afternoon warms to 38 °C and the roller meets the fence: the agent stops and a person is told." : "the afternoon warms to the 38 °C peak, inside the envelope. The agent sets r2 from 24 to 23 °C: inside 20 to 26, a 1 °C step. Sent.");
-    case 5: return "Step 5 of 6: " + (g.tripped ? "the agent is stopped, so the pre-cool request is held until a person checks." : "Facilities asks to pre-cool every room to 16 °C. The dial stops at the 20 °C pin: blocked, nothing sent.");
-    default: return "Step 6 of 6: at 14:00 a unit fails at the 38 °C peak. Heading for " + dest() + ", outside the envelope, the roller trips the fence switch: the agent stops acting and the beacon alerts a person.";
+    case 1: return "Step 1 of 7: the sweep. Every outside peak with every HVAC capacity, worst of 10 seeds, minutes the worst room spends above 27 °C.";
+    case 2: return "Step 2 of 7: 38 °C with both units, " + gr[0][2] + " minutes. One failed unit at 34 °C, " + gr[2][1] + " minutes. Both together, " + gr[2][2] + " minutes: a combined failure.";
+    case 3: return "Step 3 of 7: limit-switch rails rise around every cell that never went above 27 °C. That is the envelope.";
+    case 4: return "Step 4 of 7: " + (g.tripped ? "the afternoon warms to 38 °C and the roller meets the fence: the agent stops and a person is told." : "the afternoon warms to the 38 °C peak, inside the envelope. The agent sets r2 from 24 to 23 °C: inside 20 to 26, a 1 °C step. Sent.");
+    case 5: return "Step 5 of 7: " + (g.tripped ? "the agent is stopped, so the pre-cool request is held until a person checks." : "Facilities asks to pre-cool every room to 16 °C. The dial stops at the 20 °C pin: blocked, nothing sent.");
+    case 6: return "Step 6 of 7: r2's sensor sticks at 22.0 °C. The twin believes r2 is cool, and the agent wants to raise r2 to 25 °C: inside 20 to 26, a 2 °C step. But the reading hasn't changed for 20 minutes in a heat wave, so the watchdog trips: stop and alert, and the change is held.";
+    default: return "Step 7 of 7: at 14:00 a unit fails at the 38 °C peak. Heading for " + dest() + ", outside the envelope, the roller trips the fence switch: the agent stops acting and the beacon alerts a person.";
   }
 }
 // where the afternoon was heading when the roller stopped
-const dest = () => ph >= 6 && routeTrip().i > 1 ? label(2, 2) : label(0, 2);
+const dest = () => ph >= 7 && routeTrip().i > 1 ? label(2, 2) : label(0, 2);
 function readoutText() { return selected ? D.parts[selected].fact : stateText(); }
 const at = (x, y, z) => iso([x, y, z], D.P);
 function labels() {
@@ -516,7 +559,14 @@ function labels() {
     } else if (ph === 4) {
       put("dial", A.dial, [14, 300], "right", "r2: 24 → 23 °C · inside 20–26, step 1", {});
       put("relay", A.relay, [626, 110], "left", "allowed: sent over MQTT", { strong: true });
+    } else if (ph === 6) {
+      if (M.watch >= D.WATCH.lim) put("dial", A.dial, [14, 300], "right", narrow ? "r2 → 25 °C: held" : "r2 → 25 °C: held, not sent", { minor: true });
     } else if (ph === 5) put("dial", A.dial, [14, 300], "right", narrow ? "16 °C: blocked" : "pre-cool to 16 °C: outside 20–26 °C · blocked", { strong: true });
+  }
+  if (ph === 6) {
+    const hit = M.watch >= D.WATCH.lim;
+    put("watch", A.watch, [626, 300], "left", hit ? "r2 unchanged 20 min: stop" : "r2 stuck at 22.0 °C · " + Math.round(M.watch) + " min", { strong: hit });
+    if (hit) put("beacon", A.beacon, [626, 40], "left", "stop & alert: a person is told", { strong: true });
   }
   co.end();
 }
@@ -551,7 +601,7 @@ const TOUR = [1, 2, 0];
 let touring = !still.matches, tourIx = 0, tourClock = 0, idleTimer = 0, visible = false, frame = 0, lastT = 0, busyNow = true;
 function tourTick(dt) {
   tourClock += dt;
-  const hold = ph === 0 ? 1.4 : ph === STEPS ? 5 : ph === 2 ? 4.2 : 3;
+  const hold = ph === 0 ? 1.4 : ph === STEPS ? 5 : ph === 2 || ph === 6 ? 4.2 : 3;
   if (!busyNow && tourClock > hold) {
     tourClock = 0;
     if (ph < STEPS) setStep(ph + 1, true);
@@ -616,11 +666,11 @@ const plateBody = k.plateHtml({
   hint: "← → step · P people · L labels · F expand",
   readout: "press → to sweep",
   keys: [
-    { mark: "lit", label: "Lit: the combined-failure cell, the dial's pointer, the verdict, and a tripped switch with its beacon" },
+    { mark: "lit", label: "Lit: the combined-failure cell, the dial's pointer, the verdict, and a tripped switch or watchdog with its beacon" },
     { mark: "raised", label: "Printed squares grow with the minutes the worst room spends above 27 °C; a ring is 0 min" },
   ],
-  caption: `The sweep is AIC 4's: outside peak 30–42 °C × HVAC capacity 100–0 % (50 % is one of two units failed at 14:00) × 20, 60 or 100 people, 10 seeds each, 480 runs. Each cell's minutes come from the AI 440 Module 4 simulator's simplified thermal formula, worst seed, so they are illustrative of the build, not its output. The limits are the lecture's: setpoints 20–26 °C, steps of at most 2 °C, one change per room every 10 minutes, and stop and alert when the building is in a state the sweep showed fails or a sensor and the twin disagree by more than 3 °C. Drawing the envelope as the cells at 0 minutes, and the afternoon's path across the map, are this figure's simplifications.`,
-  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Safety envelope sweep table. Arrow keys step through the sweep, the envelope and the agent's afternoon; End runs it to the end; P changes the number of people; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" aria-valuetext="ready">${svg}${calloutLayer(W, H)}</div>
+  caption: `The sweep is AIC 4's: outside peak 30–42 °C × HVAC capacity 100–0 % (50 % is one of two units failed at 14:00) × 20, 60 or 100 people, 10 seeds each, 480 runs. Each cell's minutes come from the AI 440 Module 4 simulator's simplified thermal formula, worst seed, so they are illustrative of the build, not its output. The limits are the lecture's: setpoints 20–26 °C, steps of at most 2 °C, one change per room every 10 minutes, and stop and alert when the building is in a state the sweep showed fails or a sensor and the twin disagree by more than 3 °C. The stuck sensor is the lecture's: r2's sensor stuck at 22 °C while the agent raised r2 to 25 °C; the watchdog is the AIC's own example rule, a sensor unchanged for 20 minutes during a heat wave. Drawing the envelope as the cells at 0 minutes, and the afternoon's path across the map, are this figure's simplifications.`,
+  body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Safety envelope sweep table. Arrow keys step through the sweep, the envelope and the agent's afternoon; End runs it to the end; P changes the number of people; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="7" aria-valuenow="0" aria-valuetext="ready">${svg}${calloutLayer(W, H)}</div>
 <div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><button type="button" class="pc-btn pc-next" data-next><span>Sweep</span> →</button><button type="button" class="pc-btn" data-end aria-keyshortcuts="End">Run to end</button><span class="pc-right"></span><button type="button" class="pc-btn" data-occbtn aria-keyshortcuts="P">Floor: <span>60 people</span></button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
 });
 
