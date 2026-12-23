@@ -7,6 +7,7 @@
   { "slug": "mcp", "why": "Builds on tool calling: the same call slip, but the host finds its tools through MCP servers and carries each call over one standard plug." },
   { "slug": "agentic-loop", "why": "Builds on tool calling: call, read the result, call again, until the model answers or max_steps stops it." },
   { "slug": "guardrail", "why": "Builds on tool calling: check each call before it runs, and send the error back to the model." },
+  { "slug": "job-queue", "why": "Builds on the RAG pipeline: ingesting a document is slow, so the API hands back a job_id at once and a separate worker does the work." },
   { "slug": "prompt-injection", "why": "Builds on the agentic loop: fetched text rides the same channel as your instructions, so it can give orders." },
   { "slug": "evals", "why": "Ties it together: measure every change on a golden set before you ship it." }
 ]

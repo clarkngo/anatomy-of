@@ -48,6 +48,14 @@
     "thumb": "guardrail/thumb.svg"
   },
   {
+    "slug": "job-queue",
+    "title": "a job queue",
+    "kind": "system",
+    "summary": "Upload a document to a ticket rail: the API hands back a job_id at once, a separate worker does the slow ingest, and the client polls for its status. Switch the worker off and watch the jobs wait.",
+    "parts": 6,
+    "thumb": "job-queue/thumb.svg"
+  },
+  {
     "slug": "push-chain",
     "title": "a push notification",
     "kind": "system",
