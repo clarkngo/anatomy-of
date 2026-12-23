@@ -68,40 +68,40 @@ const REF_BALLS = REF.map((r) => r * BALLS);
 
 // ---------- world ----------
 const W = 640, H = 420;
-const PLATE = { x: -150, y: -66, w: 300, d: 138, r: 9 };
+const PLATE = { x: -137, y: -66, w: 264, d: 136, r: 9 };
 const PLATE_H = 9, FOOT_H = 5;
 const box = (cx, cy, w, d, r = 0.8) => ({ x: cx - w / 2, y: cy - d / 2, w, d, r });
 // the drift report: a rack of tubes on a base, under a header
-const RACK = { x: -142, y: -58, w: 94, d: 38, r: 1.6 }, RACK_H = 7;
-const TUBE = { y: -50, r: 3.3, z0: RACK_H, z1: 43, x: (i) => -128 + i * 9.6 };
+const RACK = { x: -130, y: -58, w: 84, d: 38, r: 1.6 }, RACK_H = 7;
+const TUBE = { y: -50, r: 3, z0: RACK_H, z1: 43, x: (i) => RACK.x + 11 + i * 8.6 };
 const BALL_R = 1.45;
-const HEADER = { x: -140, y: -54.5, w: 90, d: 9, r: 1 }, HEADER_H = 5;
-const POSTS = [-137, -53];
-const DIAL_L = { x: -116, y: -31, r: 8.5, max: 0.5, count: 10, every: 2, z: RACK_H };
-const WIN_L = { x: -100, y: -34, w: 17, d: 6.4 };
-const LAMP_L = { x: -63, y: -31 };
+const HEADER = { x: RACK.x + 2, y: -54.5, w: RACK.w - 4, d: 9, r: 1 }, HEADER_H = 5;
+const POSTS = [RACK.x + 5, RACK.x + RACK.w - 5];
+const DIAL_L = { x: RACK.x + 24, y: -31, r: 8.5, max: 0.5, count: 10, every: 2, z: RACK_H };
+const WIN_L = { x: RACK.x + 38, y: -34, w: 17, d: 6.4 };
+const LAMP_L = { x: RACK.x + 72, y: -31 };
 // the scale
-const BODY = { x: -40, y: -40, w: 88, d: 64, r: 2 }, BODY_Z = 2, BODY_H = 10, BZ = BODY_Z + BODY_H;
-const PAN = { x: -33, y: -36, w: 72, d: 40, r: 2 }, PAN_Z = BZ + 2, PAN_H = 1.4;
-const CARTON = { cx: 3, cy: -16, w: 30, d: 22 };
-const WINS = { weight: { x: -35, w: 22 }, ref: { x: -9, w: 18 }, count: { x: 13, w: 22 } }, WIN_Y = 10;
+const BODY = { x: -38, y: -40, w: 80, d: 64, r: 2 }, BODY_Z = 2, BODY_H = 10, BZ = BODY_Z + BODY_H;
+const PAN = { x: -31, y: -36, w: 66, d: 40, r: 2 }, PAN_Z = BZ + 2, PAN_H = 1.4;
+const CARTON = { cx: 2, cy: -16, w: 30, d: 22 };
+const WINS = { weight: { x: -34, w: 20 }, ref: { x: -11, w: 16 }, count: { x: 8, w: 20 } }, WIN_Y = 10;
 // the label check: a ticket rail, a counting tray and a pedestal with the error dial
-const RAIL = { y: -40, x0: 63.5, x1: 136.5, z: 31, base: { x: 61, y: -46, w: 78, d: 11, r: 1.2 } };
-const TICKET = { w: 13, top: 29.4, h: 13, x: (s) => 76 + s * 15 };
-const TRAY = { x: 66, y: -32, w: 66, d: 10, r: 1.2 };
-const PED = { x: 62, y: -18, w: 76, d: 24, r: 1.6 }, PED_H = 7;
-const DIAL_R = { x: 80, y: -6, r: 8.5, max: 10, count: 10, every: 5, z: PED_H };
-const WIN_R = { x: 95, y: -9, w: 17, d: 6.4 };
-const LAMP_R = { x: 126, y: -6 };
+const RAIL = { y: -40, x0: 52.5, x1: 117.5, z: 31, base: { x: 50, y: -46, w: 70, d: 11, r: 1.2 } };
+const TICKET = { w: 13, top: 29.4, h: 13, x: (s) => 63 + s * 14.5 };
+const TRAY = { x: 54, y: -32, w: 62, d: 10, r: 1.2 };
+const PED = { x: 50, y: -18, w: 70, d: 24, r: 1.6 }, PED_H = 7;
+const DIAL_R = { x: PED.x + 18, y: -6, r: 8.5, max: 10, count: 10, every: 5, z: PED_H };
+const WIN_R = { x: PED.x + 31, y: -9, w: 17, d: 6.4 };
+const LAMP_R = { x: PED.x + 62, y: -6 };
 // the panel
-const PANEL = { x: -140, y: 34, w: 280, d: 28, r: 2 }, PANEL_H = 5, ROW_Y = 45;
-const WEEK_X = (i) => -128 + i * 10.5; // i = 0 is the training reference
-const KIND_X = (j) => -24 + j * 13;
-const THR_X = (j) => 42 + j * 12;
+const PANEL = { x: -131, y: 34, w: 250, d: 28, r: 2 }, PANEL_H = 5, ROW_Y = 45;
+const WEEK_X = (i) => -122 + i * 10; // i = 0 is the training reference
+const KIND_X = (j) => -30 + j * 13;
+const THR_X = (j) => 30 + j * 12;
 
 const P = k.fitProjection(
   [...k.boxCorners(PLATE, -PLATE_H - FOOT_H, 0), ...k.boxCorners(HEADER, 0, TUBE.z1 + HEADER_H), [RAIL.x1, RAIL.y, RAIL.z + 3], [RAIL.x0, RAIL.y, RAIL.z + 3]],
-  W, H, { pad: 12, azimuth: 64, elevation: 36 },
+  W, H, { pad: 10, azimuth: 64, elevation: 36 },
 );
 const at = (p) => k.iso(p, P);
 const S = (paths, style) => k.solidSvg(paths, style);
@@ -158,7 +158,7 @@ function rackBase() {
   const out = [S(k.slabOf(RACK, 0, RACK_H, P, 4, 0.6), { tone: "mid", inner: L(k.sideSeam(RACK, 2.4, P, 4), { tone: "faint" }) })];
   // eight sockets the tubes stand in, and the bin edges engraved under them
   for (let i = 0; i < 8; i++) out.push(L(k.ring(TUBE.x(i), TUBE.y, TUBE.r + 1.3, RACK_H, P, 24), { tone: "lo" }));
-  ["1.5", "2.0", "2.5", "3.0", "3.5 kg"].forEach((t, j) => out.push(topText(TUBE.x(0) - 4.8 + j * 19.2, TUBE.y + 7.4, RACK_H, t, 1.5, "lo", "middle")));
+  ["1.5", "2.0", "2.5", "3.0", "3.5 kg"].forEach((t, j) => out.push(topText(TUBE.x(0) - 4.3 + j * 17.2, TUBE.y + 7.4, RACK_H, t, 1.5, "lo", "middle")));
   out.push(L(k.lineOnTop([RACK.x, TUBE.y + 9.6], [RACK.x + RACK.w, TUBE.y + 9.6], RACK_H, P), { tone: "faint" }));
   out.push(dial(DIAL_L, "drift", [[0, "0"], [0.1, ".1"], [0.2, ".2"], [0.3, ".3"], [0.4, ".4"], [0.5, ".5"]]));
   out.push(window(WIN_L.x, WIN_L.y, WIN_L.w, WIN_L.d, RACK_H, "score"));
@@ -221,8 +221,8 @@ function scale() {
   }
   out.push(L(k.lineOnTop([BODY.x, WIN_Y - 2.4], [BODY.x + BODY.w, WIN_Y - 2.4], BZ, P), { tone: "faint" }));
   // a level and a tare key
-  out.push(L(k.ring(42, 12.6, 2.4, BZ, P, 18), { tone: "lo" }) + Dt([at([42.4, 12.3, BZ])], { size: 0.7, tone: "hi" }));
-  out.push(L(k.ring(42, 19.4, 2.2, BZ, P, 16), { tone: "faint" }) + S(k.cylinder(42, 19.4, 1.5, BZ, 0.7, P, 16), { tone: "mid" }));
+  out.push(L(k.ring(36, 12.6, 2.4, BZ, P, 18), { tone: "lo" }) + Dt([at([36.4, 12.3, BZ])], { size: 0.7, tone: "hi" }));
+  out.push(L(k.ring(36, 19.4, 2.2, BZ, P, 16), { tone: "faint" }) + S(k.cylinder(36, 19.4, 1.5, BZ, 0.7, P, 16), { tone: "mid" }));
   out.push(frontText(BODY.x + 5, BODY.y + BODY.d, BODY_Z + 6.4, "COUNTING SCALE · THE MODEL", 2, "lo"));
   out.push(screws([[BODY.x + 2.4, BODY.y + BODY.d - 2.4], [BODY.x + BODY.w - 2.4, BODY.y + BODY.d - 2.4], [BODY.x + 2.4, BODY.y + 2.2], [BODY.x + BODY.w - 2.4, BODY.y + 2.2]], BZ, 0.4));
   // connectors: the load feed out of the back corner, the count out of the right face
@@ -252,7 +252,7 @@ function tray() {
   out.push(S(k.slabOf(inner, 2.4, 0.1, P, 2), { tone: "lo", crease: "none" }));
   // counted in fives: ten groups of five pieces, the way a pharmacist's tray is used
   const dots = [];
-  for (let g = 0; g < 10; g++) for (let p = 0; p < 5; p++) dots.push(at([inner.x + 2.4 + g * 4.6 + (p % 3) * 1.1, inner.y + 2 + Math.floor(p / 3) * 1.6 + (p % 3 === 1 ? 0.8 : 0), 2.5]));
+  for (let g = 0; g < 10; g++) for (let p = 0; p < 5; p++) dots.push(at([inner.x + 2.4 + g * 4.2 + (p % 3) * 1.1, inner.y + 2 + Math.floor(p / 3) * 1.6 + (p % 3 === 1 ? 0.8 : 0), 2.5]));
   out.push(Dt(dots, { size: 0.55, tone: "hi" }));
   // the counting channel and its spatula
   const ch = { x: TRAY.x + TRAY.w - 15, y: TRAY.y + 1.6, w: 13.4, d: TRAY.d - 3.2, r: 0.6 };
@@ -279,7 +279,7 @@ function pedestal() {
 // ---------- the cables ----------
 // the load reaches the drift report; the count and the labels reach the label check
 const cableL = () => k.wireSvg(at([BODY.x + 4.5, BODY.y + 1.9, BZ + 1.6]), at([RACK.x + RACK.w + 1.8, -29, 3.5]), { tone: "lo", size: 1.1, via: [at([BODY.x - 2, BODY.y + 1.9, 0.6]), at([RACK.x + RACK.w + 5, -29, 0.6])] });
-const cableR = () => k.wireSvg(at([BODY.x + BODY.w + 1.8, -9, BODY_Z + 4.6]), at([PED.x + 4.5, PED.y + 2.7, PED_H + 1.6]), { tone: "lo", size: 1.1, via: [at([BODY.x + BODY.w + 6, -9, 0.6]), at([PED.x - 3, PED.y + 2.7, 0.6]), at([PED.x - 3, PED.y + 2.7, PED_H + 1.6])] });
+const cableR = () => k.wireSvg(at([BODY.x + BODY.w + 1.8, -9, BODY_Z + 4.6]), at([PED.x + 4.5, PED.y + 2.7, PED_H + 1.6]), { tone: "lo", size: 1.1, via: [at([BODY.x + BODY.w + 3.5, -9, 0.6]), at([PED.x - 2.5, PED.y + 2.7, 0.6]), at([PED.x - 2.5, PED.y + 2.7, PED_H + 1.6])] });
 
 // ---------- the panel ----------
 function panel() {
@@ -300,7 +300,7 @@ function panel() {
   out.push(topText(THR_X(0) - 3, ROW_Y - 5.2, z, "DRIFT ALERT ABOVE", 1.8, "lo"));
   THRESHOLDS.forEach((t, j) => small(THR_X(j), `data-thr="${j}"`, t.toFixed(2), ""));
   // a label plate on the right
-  const plateAt = box(110, ROW_Y + 1.5, 44, 12, 0.8);
+  const plateAt = box(98, ROW_Y + 1.5, 40, 12, 0.8);
   out.push(S(k.slabOf(plateAt, z, 0.6, P, 2), { tone: "mid", crease: "none" }));
   out.push(topText(plateAt.x + 2.4, plateAt.y + 4.4, z + 0.6, "DRIFT MONITOR · AI 430 M3", 1.8, "mid"));
   out.push(L([0, 1].map((r) => k.lineOnTop([plateAt.x + 2.4, plateAt.y + 7 + r * 2.4], [plateAt.x + plateAt.w - 2.4, plateAt.y + 7 + r * 2.4], z + 0.6, P)).join(""), { tone: "faint", free: true }));
@@ -344,7 +344,7 @@ const DATA = {
     report: at([TUBE.x(5), TUBE.y, TUBE.z1 + HEADER_H]), score: at([WIN_L.x + 8, WIN_L.y + 3, RACK_H + 0.5]),
     count: at([WINS.count.x + 11, WIN_Y + 3, BZ + 0.5]), carton: at([CARTON.cx + 15, CARTON.cy, PAN_Z + 10]),
     ticket: at([TICKET.x(3), RAIL.y, RAIL.z]), error: at([WIN_R.x + 8, WIN_R.y + 3, PED_H + 0.5]),
-    lampL: at([LAMP_L.x, LAMP_L.y, RACK_H + 1.1]), lampR: at([LAMP_R.x, LAMP_R.y, PED_H + 1.1]),
+    week8: at([WEEK_X(8), ROW_Y, PANEL_H + 0.9]), lampL: at([LAMP_L.x, LAMP_L.y, RACK_H + 1.1]), lampR: at([LAMP_R.x, LAMP_R.y, PED_H + 1.1]),
   },
 };
 
@@ -528,7 +528,7 @@ function verdict() {
 function short() {
   const fa = firstAlert(), fe = firstErr(), id = D.KINDS[kindIx].id;
   if (id === "none") return fa ? "false alarm, week " + fa : "no drift, no alerts";
-  if (id === "data") return fa ? "drift alert week " + fa + " · count right" : "drift hidden by " + thr().toFixed(2);
+  if (id === "data") return fa ? "alert wk " + fa + " · count right" : "drift hidden by " + thr().toFixed(2);
   if (id === "concept") return "only labels catch it: week " + fe;
   return (fa ? "inputs wk " + fa : "inputs hidden") + " · labels wk " + fe;
 }
@@ -549,13 +549,13 @@ function labels() {
   co.begin();
   if (!x) {
     put("ref", A.report, [14, 30], "right", "rings: the training data, bin by bin", {});
-    put("model", A.count, [300, 318], "right", "the scale learned REF = 50 g per piece", {});
+    put("model", A.count, [250, 196], "left", narrow ? "REF = 50 g" : "the scale learned REF = 50 g per piece", {});
   } else {
     put("score", A.score, [14, 30], "right", "inputs vs training: PSI " + x.score.toFixed(2) + (alertOf(wk) ? " > " : " ≤ ") + thr().toFixed(2), { strong: alertOf(wk) });
-    put("count", A.count, [300, 318], "right", x.kg.toFixed(2) + " kg ÷ 50 g = " + x.said + " pcs" + (x.truth !== x.said && !narrow ? " (really " + x.truth + ", unknown yet)" : ""), { strong: x.truth !== x.said });
+    put("count", A.count, [250, 196], "left", narrow ? "count " + x.said : x.kg.toFixed(2) + " kg ÷ 50 g = " + x.said + " pcs" + (x.truth !== x.said ? " (really " + x.truth + ", unknown yet)" : ""), { strong: x.truth !== x.said });
     put("labels", A.ticket, [626, 30], "left", l ? "hand count, week " + l.w + ": " + l.truth + " pcs" : "labels for week " + wk + " arrive in week " + (wk + D.LAG), { minor: true });
-    if (l) put("error", A.error, [626, 345], "left", "error on week " + l.w + ": " + l.err.toFixed(1) + " pcs" + (errAlert(wk) ? " > 2" : ""), { strong: errAlert(wk) });
-    if (wk === 8) put("verdict", A.lampR, [626, 376], "left", narrow ? short() : verdict(), { strong: true });
+    if (l) put("error", A.error, [626, 352], "left", "error on week " + l.w + ": " + l.err.toFixed(1) + " pcs" + (errAlert(wk) ? " > 2" : ""), { strong: errAlert(wk) });
+    if (wk === 8) put("verdict", A.week8, [14, 398], "right", narrow ? short() : verdict(), { strong: true });
   }
   co.end();
 }
