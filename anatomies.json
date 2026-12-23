@@ -158,5 +158,13 @@
     "summary": "A host console with one client per server and three servers on the same keyed plug: plug one in and watch initialize and tools/list run down the cable, then a tools/call go out over stdio or HTTP. Break a call, or unplug a server and its tools leave the model's desk.",
     "parts": 11,
     "thumb": "mcp/thumb.svg"
+  },
+  {
+    "slug": "pinn-balance",
+    "title": "physics-informed loss",
+    "kind": "idea",
+    "summary": "A curve-fitting bench: a batten through a cooling wall is pulled to three sensor readings by data springs and held to the heat equation by physics springs. Turn λ to trade the data against the physics, and set the diffusivity a little wrong to see that no λ brings it back to true.",
+    "parts": 9,
+    "thumb": "pinn-balance/thumb.svg"
   }
 ]
