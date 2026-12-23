@@ -1,0 +1,25 @@
+{
+  "anatomies": {
+    "slug": "domain-randomizer",
+    "title": "domain randomization",
+    "kind": "idea",
+    "summary": "A push-cell test bench with randomizer dials: the carton's friction is spun to a new draw for every training episode, and the band on the dial is the training range. Test on a damp carton the policy never saw and see whether its marker falls inside the band, and how often the push still lands on target.",
+    "parts": 7,
+    "thumb": "domain-randomizer/thumb.svg"
+  },
+  "predict": {
+    "q": "A pushing policy trained on one carton with friction 0.8 succeeds 98% of the time on it. Test it on a damp carton with friction 1.3. About how often does it succeed?",
+    "choices": [
+      "About 98%: it's the same push",
+      "About 41%",
+      "Never: it can't move a damp carton"
+    ],
+    "answer": 1,
+    "try": "Train the fixed policy and test it on the damp carton, then switch to randomized and test again.",
+    "why": "The fixed policy only ever practised at 0.8, so it pushes at the angle that worked when the carton slid easily, and the damp carton rotates off the target. Trained with friction randomized from 0.6 to 1.2, it succeeds 88% of the time on the damp carton, at a cost of five points at home (93%)."
+  },
+  "path": {
+    "after": null,
+    "why": "Builds on training in simulation: vary the physics while training, so a world the policy never saw looks like one more variation."
+  }
+}
