@@ -1,0 +1,25 @@
+{
+  "anatomies": {
+    "slug": "release-gate",
+    "title": "a release gate",
+    "kind": "system",
+    "summary": "An assembly line for model releases: every change rides past a CI test portal to an eval gate that drops its bar unless the candidate beats what's deployed, then onto the Space's serving turret. Watch a bug stop at CI, a slower model ship and get rolled back one notch, and a drift retrain come round the CT loop and meet the same gate.",
+    "parts": 6,
+    "thumb": "release-gate/thumb.svg"
+  },
+  "predict": {
+    "q": "A scheduled retrain on fresh data scores MAE 11.6. Last month v1 (MAE 11.8) was serving; now v2 (MAE 11.4) is. Does the retrain ship?",
+    "choices": [
+      "Yes: 11.6 beats v1's 11.8",
+      "No: the gate compares it with v2, which is serving now",
+      "Yes: a scheduled retrain skips the gate"
+    ],
+    "answer": 1,
+    "try": "Press End to run the last change, the drift retrain, and watch the gate's MAE dial.",
+    "why": "The gate compares a candidate with what's deployed, not with a fixed number: its MAE must beat production's by more than the 0.1 margin. Against v1 the retrain would pass (11.6 < 11.7); against v2 it needs under 11.3, so it's blocked. A retrain is just another candidate: same line, same gate."
+  },
+  "path": {
+    "after": null,
+    "why": "Builds on evals: the gate is an evaluation that runs on every change, and a candidate ships only if it beats what's deployed."
+  }
+}
