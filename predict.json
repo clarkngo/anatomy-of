@@ -34,6 +34,13 @@
     "try": "Step through one question and watch which side of the wall the function runs on.",
     "why": "The model only writes a call slip: a tool name and its arguments. Your app checks it, runs the function in its own cabinet and passes the result back for the model to read."
   },
+  "mcp": {
+    "q": "The model wants tomorrow's forecast from the weather server. Who sends tools/call to that server?",
+    "choices": ["The model, straight over the network", "The host app's client for that server", "The server, after it reads the model's context"],
+    "answer": 1,
+    "try": "Step to tools/call and watch where the model's call slip goes before anything runs down a cable.",
+    "why": "The model only writes a call slip, exactly as in plain tool calling. The host hands it to the one client that holds the connection to the weather server, and that client sends tools/call as JSON-RPC. The model has no cable and doesn't know MCP exists."
+  },
   "agentic-loop": {
     "q": "The model keeps calling tools and never says FINAL. How does the loop end?",
     "choices": ["It runs until it finds the answer", "The max_steps gate drops and stops it", "The model crashes when it runs out of tools"],

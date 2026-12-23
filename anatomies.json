@@ -126,5 +126,13 @@
     "summary": "A rail yard: commits are cars coupled to their parents, branches are signs that slide from car to car, and HEAD is a lit lantern. Run add, commit, branch, merge, push, fetch and pull; pick fast-forward, merge commit or squash, and turn on a conflict.",
     "parts": 10,
     "thumb": "git/thumb.svg"
+  },
+  {
+    "slug": "mcp",
+    "title": "MCP",
+    "kind": "system",
+    "summary": "A host console with one client per server and three servers on the same keyed plug: plug one in and watch initialize and tools/list run down the cable, then a tools/call go out over stdio or HTTP. Break a call, or unplug a server and its tools leave the model's desk.",
+    "parts": 11,
+    "thumb": "mcp/thumb.svg"
   }
 ]
