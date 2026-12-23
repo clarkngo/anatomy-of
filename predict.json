@@ -48,6 +48,13 @@
     "try": "Step the loop until it stops, and watch the gate.",
     "why": "Each turn adds a result to the context and goes round again. Only a FINAL answer or the max_steps limit ends it, which is why every agent needs a step budget."
   },
+  "state-drawers": {
+    "q": "Ana tells the agent she prefers email. The tool saves it under app:customer_facts as one list, and adk web runs with SQLite. A day later Marcus asks how he'll be contacted. What does he hear?",
+    "choices": ["\"How would you like us to contact you?\"", "\"By email, as you prefer.\"", "An error: app: state is per user"],
+    "answer": 1,
+    "try": "Store the preference in app: as one list, keep SQLite on, and run to the end.",
+    "why": "app: keys are shared by every session of every user, so a single list of facts is everyone's list, and Marcus is told Ana's preference. ADK scopes user: keys by user_id for you; with app: state, keying the facts by customer is your tool's job."
+  },
   "guardrail": {
     "q": "The model sends a tool call with a missing field. What happens to it?",
     "choices": ["It runs anyway and logs a warning", "It is dropped without a word", "Its error goes back to the model to fix, up to max_retries"],
