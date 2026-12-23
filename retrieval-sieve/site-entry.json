@@ -19,7 +19,7 @@
     "why": "A bigger top-k catches more of the chunks the answer needs, so recall rises. But most of the extra chunks aren't needed, so precision falls. In the course benchmark, going from 3 to 10 lifted recall from 0.71 to 0.86 and added about 2,000 prompt tokens to every request."
   },
   "path": {
-    "after": null,
+    "after": "rag-pipeline",
     "why": "Builds on the RAG pipeline: score the retrieved chunks themselves, by how much of what came back was useful and how much of what was needed came back."
   }
 }
