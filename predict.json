@@ -54,7 +54,14 @@
     "answer": 2,
     "try": "Feed a bad call through the gauge.",
     "why": "The guardrail validates every call before it runs. A bad one never runs: it is stamped with its validation error and sent back, so the model can correct it, until max_retries runs out."
+  },  "job-queue": {
+    "q": "You upload three documents while no worker is running. What do their statuses show?",
+    "choices": ["failed, with a connection error", "queued, with no error", "finished, with nothing in Chroma"],
+    "answer": 1,
+    "try": "Switch the worker off, upload three documents, and watch the status board.",
+    "why": "The API only records each job in Redis and returns its job_id. Nothing runs a job until a worker takes it, and nothing errors: the jobs wait on queued. Start the worker and they run in order, first in, first out."
   },
+
   "prompt-injection": {
     "q": "Is there one defence on the bench that stops every attack by itself?",
     "choices": ["Yes, a strong system prompt", "Yes, filtering the fetched text", "No: each one stops one attack and misses another"],
