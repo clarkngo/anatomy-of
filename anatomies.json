@@ -166,5 +166,77 @@
     "summary": "A curve-fitting bench: a batten through a cooling wall is pulled to three sensor readings by data springs and held to the heat equation by physics springs. Turn λ to trade the data against the physics, and set the diffusivity a little wrong to see that no λ brings it back to true.",
     "parts": 9,
     "thumb": "pinn-balance/thumb.svg"
+  },
+  {
+    "slug": "switchyard",
+    "title": "multi-agent orchestration",
+    "kind": "system",
+    "summary": "A rail switchyard: a signal box with no tools reads each request, throws the points and sends it to one specialist's siding, where only that agent's tools stand. Count the model calls the routing and hand-offs add, and drop routing to 60% to see what a misroute costs.",
+    "parts": 6,
+    "thumb": "switchyard/thumb.svg"
+  },
+  {
+    "slug": "timing-board",
+    "title": "Agent eval report",
+    "kind": "system",
+    "summary": "A timing bench for the three numbers an agent eval reports: every reply is timed into a histogram with p50 and p95 cursors, and a lamp panel sets the LLM judge's verdicts beside the truth. Watch one slow hand-off move p95 but not p50, and a lenient judge report more success than there was.",
+    "parts": 6,
+    "thumb": "timing-board/thumb.svg"
+  },
+  {
+    "slug": "release-gate",
+    "title": "a release gate",
+    "kind": "system",
+    "summary": "An assembly line for model releases: every change rides past a CI test portal to an eval gate that drops its bar unless the candidate beats what's deployed, then onto the Space's serving turret. Watch a bug stop at CI, a slower model ship and get rolled back one notch, and a drift retrain come round the CT loop and meet the same gate.",
+    "parts": 6,
+    "thumb": "release-gate/thumb.svg"
+  },
+  {
+    "slug": "model-registry",
+    "title": "a model registry",
+    "kind": "system",
+    "summary": "A key cabinet: every registered model version hangs on its own hook, tagged with its data version and MAE, and the serving code reads whichever key wears the brass champion fob. Promote and roll back by moving the fob.",
+    "parts": 4,
+    "thumb": "model-registry/thumb.svg"
+  },
+  {
+    "slug": "drift-scale",
+    "title": "model drift",
+    "kind": "system",
+    "summary": "A counting scale watched two ways: a drift report that tubes this week's inputs against the training data, and a label check that compares its answers with hand counts that arrive two weeks late. Data drift shows on the first; concept drift only on the second.",
+    "parts": 5,
+    "thumb": "drift-scale/thumb.svg"
+  },
+  {
+    "slug": "retrieval-sieve",
+    "title": "retrieval metrics",
+    "kind": "system",
+    "summary": "A sieve shaker for one benchmark question: its nearest chunks are tiles sized by similarity rank, the needed ones are lit, and the screen is top-k. Sift at top-k 3, 5 or 10 and two dials read context precision (how much of what came back was useful) and context recall (how much of what was needed came back).",
+    "parts": 6,
+    "thumb": "retrieval-sieve/thumb.svg"
+  },
+  {
+    "slug": "safety-envelope",
+    "title": "Safety envelope",
+    "kind": "system",
+    "summary": "A sweep table that maps a heat-wave afternoon, outside peak against HVAC capacity, and prints the minutes a room spends too hot. Limit-switch rails rise around the cells it showed safe: a setpoint outside the dial's stop pins is blocked, and when r2's sensor sticks or the afternoon rolls into the fence, the agent stops and a beacon calls a person.",
+    "parts": 7,
+    "thumb": "safety-envelope/thumb.svg"
+  },
+  {
+    "slug": "mqtt-sorter",
+    "title": "MQTT topics",
+    "kind": "system",
+    "summary": "A mail-sorting frame for a digital twin: sensor readings arrive as envelopes addressed by topic path, a topic filter with + or # rolls open the pigeonholes it matches, and a gauge under each one runs down as the reading ages. Silence a sensor and, past 180 s, the twin says unknown instead of the stale number.",
+    "parts": 7,
+    "thumb": "mqtt-sorter/thumb.svg"
+  },
+  {
+    "slug": "domain-randomizer",
+    "title": "domain randomization",
+    "kind": "idea",
+    "summary": "A push-cell test bench with randomizer dials: the carton's friction is spun to a new draw for every training episode, and the band on the dial is the training range. Test on a damp carton the policy never saw and see whether its marker falls inside the band, and how often the push still lands on target.",
+    "parts": 7,
+    "thumb": "domain-randomizer/thumb.svg"
   }
 ]

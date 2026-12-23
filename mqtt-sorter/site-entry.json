@@ -1,0 +1,25 @@
+{
+  "anatomies": {
+    "slug": "mqtt-sorter",
+    "title": "MQTT topics",
+    "kind": "system",
+    "summary": "A mail-sorting frame for a digital twin: sensor readings arrive as envelopes addressed by topic path, a topic filter with + or # rolls open the pigeonholes it matches, and a gauge under each one runs down as the reading ages. Silence a sensor and, past 180 s, the twin says unknown instead of the stale number.",
+    "parts": 7,
+    "thumb": "mqtt-sorter/thumb.svg"
+  },
+  "predict": {
+    "q": "The twin subscribes to building/floor3/+/temp and treats a reading older than 180 s as stale. Room 2's temperature sensor stops sending. Four minutes later, what should the twin show for room 2?",
+    "choices": [
+      "The last reading it got, since nothing has changed",
+      "unknown",
+      "0 °C, because no reading arrived"
+    ],
+    "answer": 1,
+    "try": "Set the filter to +/temp, switch on the dropout, and watch r2's gauge and its window on the console.",
+    "why": "Missing means unknown: not zero, and not \"no change\". Past the limit the last value is stale, and showing it would look like a calm, current reading. The twin says unknown until a new reading arrives, and the jump in its seq number then shows how many were lost."
+  },
+  "path": {
+    "after": null,
+    "why": "Builds on the twin's data connection: sensors publish to topic paths, a subscriber picks them with + and #, and a reading that stops arriving must become unknown, not stay on screen."
+  }
+}

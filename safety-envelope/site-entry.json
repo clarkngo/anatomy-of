@@ -1,0 +1,25 @@
+{
+  "anatomies": {
+    "slug": "safety-envelope",
+    "title": "Safety envelope",
+    "kind": "system",
+    "summary": "A sweep table that maps a heat-wave afternoon, outside peak against HVAC capacity, and prints the minutes a room spends too hot. Limit-switch rails rise around the cells it showed safe: a setpoint outside the dial's stop pins is blocked, and when r2's sensor sticks or the afternoon rolls into the fence, the agent stops and a beacon calls a person.",
+    "parts": 7,
+    "thumb": "safety-envelope/thumb.svg"
+  },
+  "predict": {
+    "q": "A 38 °C afternoon is fine on its own, and so is one failed HVAC unit on a 34 °C day. What happens when the unit fails on the 38 °C day?",
+    "choices": [
+      "Still fine: each was tested and passed",
+      "The floor overheats for well over an hour",
+      "It's a little worse, but the envelope allows it"
+    ],
+    "answer": 1,
+    "try": "Run the sweep and read the 38 °C column at 100% and at 50%.",
+    "why": "Failures combine. Each condition alone keeps every room at or under 27 °C, but together the worst room spends 105 minutes above it with 60 people on the floor. Single-scenario tests miss it; only a sweep that runs the factors together finds the corner, and the envelope stops the agent there."
+  },
+  "path": {
+    "after": null,
+    "why": "Builds on guardrail: a rule outside the agent, in code, decides whether an action may run."
+  }
+}

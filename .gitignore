@@ -22,3 +22,13 @@ mcp/dark.html
 job-queue/dark.html
 trace-recorder/dark.html
 state-drawers/dark.html
+timing-board/dark.html
+switchyard/dark.html
+release-gate/dark.html
+model-registry/dark.html
+drift-scale/dark.html
+retrieval-sieve/dark.html
+pinn-balance/dark.html
+safety-envelope/dark.html
+mqtt-sorter/dark.html
+domain-randomizer/dark.html
