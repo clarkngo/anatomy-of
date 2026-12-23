@@ -1,0 +1,21 @@
+{
+  "anatomies": {
+    "slug": "pinn-balance",
+    "title": "physics-informed loss",
+    "kind": "idea",
+    "summary": "A curve-fitting bench: a batten through a cooling wall is pulled to three sensor readings by data springs and held to the heat equation by physics springs. Turn λ to trade the data against the physics, and set the diffusivity a little wrong to see that no λ brings it back to true.",
+    "parts": 9,
+    "thumb": "pinn-balance/thumb.svg"
+  },
+  "predict": {
+    "q": "A physics-informed network assumes the wall spreads heat 50% faster than it really does. Which λ puts its prediction back on the true temperature?",
+    "choices": ["A small λ, so the readings win", "A large λ, so the physics wins", "None: every λ stays off true"],
+    "answer": 2,
+    "try": "Switch α to 150%, then turn λ through every stop and watch the OFF TRUE meter.",
+    "why": "A small λ lets the fit follow the readings but loses the physics between and past them; a large λ obeys the wrong law and misses its own readings. The meter never gets back to where it sits with the right α: the fix is the physics, not the weight."
+  },
+  "path": {
+    "after": null,
+    "why": "Builds on fitting a model to data: a PINN adds the governing equation to the loss, weighted by λ, so the fit holds where there are no readings."
+  }
+}
