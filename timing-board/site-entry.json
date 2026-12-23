@@ -1,0 +1,25 @@
+{
+  "anatomies": {
+    "slug": "timing-board",
+    "title": "Agent eval report",
+    "kind": "system",
+    "summary": "A timing bench for the three numbers an agent eval reports: every reply is timed into a histogram with p50 and p95 cursors, and a lamp panel sets the LLM judge's verdicts beside the truth. Watch one slow hand-off move p95 but not p50, and a lenient judge report more success than there was.",
+    "parts": 6,
+    "thumb": "timing-board/thumb.svg"
+  },
+  "predict": {
+    "q": "After six scenarios the team's replies have p50 = 3.82 s and p95 = 4.10 s. Scenario 7 asks two things, so it gets two replies: 3.49 s, and 4.78 s for the one that needs two hand-offs. What happens to the two numbers?",
+    "choices": [
+      "Both rise by about the same amount",
+      "p95 jumps to 4.78 s; p50 stays at 3.82 s",
+      "p50 rises toward 4 s; p95 barely moves"
+    ],
+    "answer": 1,
+    "try": "Run the team with a fair judge and seed 3, one scenario at a time, and watch both cursors when scenario 7 lands.",
+    "why": "With only 8 replies, the nearest-rank p95 is the slowest reply, so one slow hand-off is the p95. p50 is the reply in the middle: adding one fast and one slow reply leaves it where it was. An average would have crept up a little and hidden the slow case users remember."
+  },
+  "path": {
+    "after": "evals",
+    "why": "Builds on evals: once a judge grades every scenario, report success rate, cost per task and p50/p95 latency, and check the judge against your own grades before you trust the success rate."
+  }
+}
