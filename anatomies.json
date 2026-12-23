@@ -136,6 +136,14 @@
     "thumb": "trace-recorder/thumb.svg"
   },
   {
+    "slug": "state-drawers",
+    "title": "agent memory",
+    "kind": "system",
+    "summary": "A card cabinet with one drawer per ADK state prefix, wired to sessions.db. Replay the course's memory test: who still remembers Ana after a restart, and who else hears her preference.",
+    "parts": 5,
+    "thumb": "state-drawers/thumb.svg"
+  },
+  {
     "slug": "git",
     "title": "git",
     "kind": "system",
