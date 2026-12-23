@@ -69,6 +69,13 @@
     "try": "Fetch a poisoned page, then switch the defences on one at a time.",
     "why": "The system prompt, the user's request and every fetched document ride one conveyor into one context, so the model cannot tell orders from data. Each defence closes one gap, which is why they are stacked."
   },
+  "trace-recorder": {
+    "q": "An agent answers \"5 orders in September, totaling $1,622.79.\" No error was logged. Is the answer right?",
+    "choices": ["Yes: no error means the run worked", "Can't tell from the reply: read the steps", "No: the model always rounds totals"],
+    "answer": 1,
+    "try": "Pick trace s4 and run it to the end, then read the tool step.",
+    "why": "A run with no error can still be wrong. The trace shows list_orders returned 5 of 8 orders with no count and no \"truncated\" flag, and the model trusted it. Only reading the steps, or checking the numbers, catches a confident wrong answer."
+  },
   "evals": {
     "q": "A prompt change raises the pass rate. Can some tests still get worse?",
     "choices": ["No: a higher pass rate means every test held", "Yes: an average can hide regressions"],

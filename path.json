@@ -9,5 +9,6 @@
   { "slug": "guardrail", "why": "Builds on tool calling: check each call before it runs, and send the error back to the model." },
   { "slug": "job-queue", "why": "Builds on the RAG pipeline: ingesting a document is slow, so the API hands back a job_id at once and a separate worker does the work." },
   { "slug": "prompt-injection", "why": "Builds on the agentic loop: fetched text rides the same channel as your instructions, so it can give orders." },
+  { "slug": "trace-recorder", "why": "Builds on the agentic loop: record every model call and tool call of a run, so you can find the first step that went wrong, even when nothing errors." },
   { "slug": "evals", "why": "Ties it together: measure every change on a golden set before you ship it." }
 ]
