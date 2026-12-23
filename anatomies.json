@@ -158,5 +158,13 @@
     "summary": "A host console with one client per server and three servers on the same keyed plug: plug one in and watch initialize and tools/list run down the cable, then a tools/call go out over stdio or HTTP. Break a call, or unplug a server and its tools leave the model's desk.",
     "parts": 11,
     "thumb": "mcp/thumb.svg"
+  },
+  {
+    "slug": "mqtt-sorter",
+    "title": "MQTT topics",
+    "kind": "system",
+    "summary": "A mail-sorting frame for a digital twin: sensor readings arrive as envelopes addressed by topic path, a topic filter with + or # rolls open the pigeonholes it matches, and a gauge under each one runs down as the reading ages. Silence a sensor and, past 180 s, the twin says unknown instead of the stale number.",
+    "parts": 7,
+    "thumb": "mqtt-sorter/thumb.svg"
   }
 ]

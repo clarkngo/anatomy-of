@@ -138,5 +138,12 @@
     "answer": 1,
     "try": "Step through the cooking and watch the rice in the wok.",
     "why": "Fresh rice is wet and soft, so it clumps and steams. A night in the fridge dries the grains, so they separate and fry in the hot oil."
+  },
+  "mqtt-sorter": {
+    "q": "The twin subscribes to building/floor3/+/temp and treats a reading older than 180 s as stale. Room 2's temperature sensor stops sending. Four minutes later, what should the twin show for room 2?",
+    "choices": ["The last reading it got, since nothing has changed", "unknown", "0 °C, because no reading arrived"],
+    "answer": 1,
+    "try": "Set the filter to +/temp, switch on the dropout, and watch r2's gauge and its window on the console.",
+    "why": "Missing means unknown: not zero, and not \"no change\". Past the limit the last value is stale, and showing it would look like a calm, current reading. The twin says unknown until a new reading arrives, and the jump in its seq number then shows how many were lost."
   }
 }
