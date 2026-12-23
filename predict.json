@@ -27,6 +27,13 @@
     "try": "Ask a question, then lower k and watch the GROUNDED lamp on the model.",
     "why": "Top-k always returns k chunks, even weak ones. The model reads only those, so if the fact is not among them it has nothing true to quote, and the lamp stays dark."
   },
+  "retrieval-sieve": {
+    "q": "Raise top-k from 3 to 10. What happens to context precision and context recall?",
+    "choices": ["Both rise: more context is always better", "Recall rises and precision falls", "Precision rises and recall falls"],
+    "answer": 1,
+    "try": "Sift at top-k 3, then at 10, and watch both dials.",
+    "why": "A bigger top-k catches more of the chunks the answer needs, so recall rises. But most of the extra chunks aren't needed, so precision falls. In the course benchmark, going from 3 to 10 lifted recall from 0.71 to 0.86 and added about 2,000 prompt tokens to every request."
+  },
   "tool-calling": {
     "q": "The model decides to look up an order. Who actually runs the lookup function?",
     "choices": ["The model", "Your app", "Both, taking turns"],
@@ -83,12 +90,26 @@
     "try": "Pick trace s4 and run it to the end, then read the tool step.",
     "why": "A run with no error can still be wrong. The trace shows list_orders returned 5 of 8 orders with no count and no \"truncated\" flag, and the model trusted it. Only reading the steps, or checking the numbers, catches a confident wrong answer."
   },
+  "switchyard": {
+    "q": "A coordinator routes requests to orders, catalog and reports specialists. Its routing accuracy drops from 92% to 60%. What happens to the team's cost per task?",
+    "choices": ["It falls: misrouted requests stop early", "It stays the same: every request still pays for routing, the hand-off and the specialist's calls", "It rises: the coordinator retries until it routes right"],
+    "answer": 1,
+    "try": "Send request 2 at 92%, then set routing to 60% and send it again. Watch the call counter on the signal box.",
+    "why": "The routing call, the hand-off and the specialist's two calls are spent whether the route is right or wrong, so a misroute costs the same 4 calls and the answer fails. Worse routing lowers true success without lowering cost, and only scenarios that check the answer show it."
+  },
   "evals": {
     "q": "A prompt change raises the pass rate. Can some tests still get worse?",
     "choices": ["No: a higher pass rate means every test held", "Yes: an average can hide regressions"],
     "answer": 1,
     "try": "Switch the prompt and compare the cards, not just the pass rate.",
     "why": "The pass rate is an average. Some cards can flip from pass to fail while more flip the other way, so you compare case by case before you ship."
+  },
+  "timing-board": {
+    "q": "After six scenarios the team's replies have p50 = 3.82 s and p95 = 4.10 s. Scenario 7 asks two things, so it gets two replies: 3.49 s, and 4.78 s for the one that needs two hand-offs. What happens to the two numbers?",
+    "choices": ["Both rise by about the same amount", "p95 jumps to 4.78 s; p50 stays at 3.82 s", "p50 rises toward 4 s; p95 barely moves"],
+    "answer": 1,
+    "try": "Run the team with a fair judge and seed 3, one scenario at a time, and watch both cursors when scenario 7 lands.",
+    "why": "With only 8 replies, the nearest-rank p95 is the slowest reply, so one slow hand-off is the p95. p50 is the reply in the middle: adding one fast and one slow reply leaves it where it was. An average would have crept up a little and hidden the slow case users remember."
   },
   "full-stack-app": {
     "q": "The session cookie has expired. How far does the request get?",
@@ -145,5 +166,47 @@
     "answer": 2,
     "try": "Switch α to 150%, then turn λ through every stop and watch the OFF TRUE meter.",
     "why": "A small λ lets the fit follow the readings but loses the physics between and past them; a large λ obeys the wrong law and misses its own readings. The meter never gets back to where it sits with the right α: the fix is the physics, not the weight."
+  },
+  "release-gate": {
+    "q": "A scheduled retrain on fresh data scores MAE 11.6. Last month v1 (MAE 11.8) was serving; now v2 (MAE 11.4) is. Does the retrain ship?",
+    "choices": ["Yes: 11.6 beats v1's 11.8", "No: the gate compares it with v2, which is serving now", "Yes: a scheduled retrain skips the gate"],
+    "answer": 1,
+    "try": "Press End to run the last change, the drift retrain, and watch the gate's MAE dial.",
+    "why": "The gate compares a candidate with what's deployed, not with a fixed number: its MAE must beat production's by more than the 0.1 margin. Against v1 the retrain would pass (11.6 < 11.7); against v2 it needs under 11.3, so it's blocked. A retrain is just another candidate: same line, same gate."
+  },
+  "model-registry": {
+    "q": "v3 was promoted and is serving worse forecasts. What does rolling back to v2 have to do?",
+    "choices": ["Retrain v2 on its old data", "Redeploy the app with v2's version number in the code", "Move the champion alias back to v2"],
+    "answer": 2,
+    "try": "Step to v3's promotion, then step once more, and watch the serving box's code plate.",
+    "why": "Every version stays in the registry unchanged, and the app loads demand@champion, not a version number. Rolling back only moves the alias, so nothing is retrained and the code is never redeployed."
+  },
+  "drift-scale": {
+    "q": "From week 5 the right answer for the same input changes, but this week's inputs look just like the training data. Which signal warns you?",
+    "choices": ["The drift report, comparing inputs with the training data", "Accuracy, once the true answers arrive", "Neither: if the inputs haven't moved, nothing has changed"],
+    "answer": 1,
+    "try": "Set Drift to concept and run to week 8. Watch both lamps.",
+    "why": "That's concept drift. A drift report compares input distributions, so it stays quiet when the inputs haven't moved. Only checking predictions against labels shows the model is now wrong, and that has to wait for the labels to arrive."
+  },
+  "safety-envelope": {
+    "q": "A 38 °C afternoon is fine on its own, and so is one failed HVAC unit on a 34 °C day. What happens when the unit fails on the 38 °C day?",
+    "choices": ["Still fine: each was tested and passed", "The floor overheats for well over an hour", "It's a little worse, but the envelope allows it"],
+    "answer": 1,
+    "try": "Run the sweep and read the 38 °C column at 100% and at 50%.",
+    "why": "Failures combine. Each condition alone keeps every room at or under 27 °C, but together the worst room spends 105 minutes above it with 60 people on the floor. Single-scenario tests miss it; only a sweep that runs the factors together finds the corner, and the envelope stops the agent there."
+  },
+  "mqtt-sorter": {
+    "q": "The twin subscribes to building/floor3/+/temp and treats a reading older than 180 s as stale. Room 2's temperature sensor stops sending. Four minutes later, what should the twin show for room 2?",
+    "choices": ["The last reading it got, since nothing has changed", "unknown", "0 °C, because no reading arrived"],
+    "answer": 1,
+    "try": "Set the filter to +/temp, switch on the dropout, and watch r2's gauge and its window on the console.",
+    "why": "Missing means unknown: not zero, and not \"no change\". Past the limit the last value is stale, and showing it would look like a calm, current reading. The twin says unknown until a new reading arrives, and the jump in its seq number then shows how many were lost."
+  },
+  "domain-randomizer": {
+    "q": "A pushing policy trained on one carton with friction 0.8 succeeds 98% of the time on it. Test it on a damp carton with friction 1.3. About how often does it succeed?",
+    "choices": ["About 98%: it's the same push", "About 41%", "Never: it can't move a damp carton"],
+    "answer": 1,
+    "try": "Train the fixed policy and test it on the damp carton, then switch to randomized and test again.",
+    "why": "The fixed policy only ever practised at 0.8, so it pushes at the angle that worked when the carton slid easily, and the damp carton rotates off the target. Trained with friction randomized from 0.6 to 1.2, it succeeds 88% of the time on the damp carton, at a cost of five points at home (93%)."
   }
 }

@@ -121,7 +121,54 @@ body{margin:0;background:var(--anatomy-page);color:var(--text);font:16px/1.6 sys
 </style>
 <nav class="pc-nav"><a href="../">← anatomy/of</a></nav>
 <header class="pc-head"><h1>Anatomy of an agent eval report</h1><p>A timing bench for the three numbers AIC 4 reports: every agent reply is timed into a histogram with p50 and p95 cursors, and a lamp panel sets the LLM judge's verdicts beside the truth, so you can see one slow reply move p95 and a lenient judge inflate the success rate.</p><p>From AI 420 Module 4, Multi-Agent Orchestration &amp; Evaluation (City University of Seattle, CC BY 4.0). The runs are the module's Multi-Agent Eval Lab model; p50/p95 as in AI 430 Module 3.</p></header>
-
+<style>
+.pq-wrap{max-width:650px;margin:0 auto;padding:0 16px}
+.pc-page .pq-wrap{max-width:none;padding:0}
+.pq{margin:18px 0 6px;padding:14px 16px;border:1px solid var(--border,var(--anatomy-faint));background:var(--surface,var(--anatomy-card));color:var(--text,var(--anatomy-text));font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.pq p{margin:0 0 8px}
+.pq-kicker{font:12px/1.4 ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--muted,var(--anatomy-muted))}
+.pq-q{font-weight:600}
+.pq-choices{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.pq button{font:13px/1.3 ui-monospace,Menlo,monospace;color:inherit;background:transparent;border:1px solid var(--border,var(--anatomy-faint));padding:6px 10px;cursor:pointer;text-align:left}
+.pq button:hover:not(:disabled){border-color:var(--text,var(--anatomy-text))}
+.pq button[aria-pressed="true"]{border-color:var(--text,var(--anatomy-text));font-weight:700}
+.pq button:disabled{cursor:default}
+.pq button[data-right]{border-color:var(--text,var(--anatomy-text));border-width:2px}
+.pq button[data-right]::before{content:"✓ "}
+.pq button[data-wrong]{opacity:.6;text-decoration:line-through}
+.pq-try,.pq-ans{color:var(--muted,var(--anatomy-muted))}
+.pq-ans b{color:var(--text,var(--anatomy-text))}
+.pq [hidden]{display:none!important}
+</style><div class="pq-wrap"><section class="pq" data-answer="1" aria-labelledby="pq-timing-board">
+<p class="pq-kicker">Predict first</p>
+<p class="pq-q" id="pq-timing-board">After six scenarios the team's replies have p50 = 3.82 s and p95 = 4.10 s. Scenario 7 asks two things, so it gets two replies: 3.49 s, and 4.78 s for the one that needs two hand-offs. What happens to the two numbers?</p>
+<div class="pq-choices" role="group" aria-label="Your prediction"><button type="button" data-choice="0" aria-pressed="false">Both rise by about the same amount</button><button type="button" data-choice="1" aria-pressed="false">p95 jumps to 4.78 s; p50 stays at 3.82 s</button><button type="button" data-choice="2" aria-pressed="false">p50 rises toward 4 s; p95 barely moves</button></div>
+<p class="pq-try" hidden aria-live="polite">Your guess: <span class="pq-mine"></span>. Now try it: Run the team with a fair judge and seed 3, one scenario at a time, and watch both cursors when scenario 7 lands.</p>
+<button type="button" class="pq-reveal" hidden>Show the answer</button>
+<p class="pq-ans" hidden aria-live="polite"><b></b> With only 8 replies, the nearest-rank p95 is the slowest reply, so one slow hand-off is the p95. p50 is the reply in the middle: adding one fast and one slow reply leaves it where it was. An average would have crept up a little and hidden the slow case users remember.</p>
+</section></div><script>
+document.querySelectorAll(".pq").forEach(function (card) {
+  var right = Number(card.getAttribute("data-answer")), pick = -1;
+  var choices = card.querySelectorAll("[data-choice]"), tryLine = card.querySelector(".pq-try"),
+      reveal = card.querySelector(".pq-reveal"), ans = card.querySelector(".pq-ans"), mine = card.querySelector(".pq-mine");
+  choices.forEach(function (b) {
+    b.addEventListener("click", function () {
+      pick = Number(b.getAttribute("data-choice"));
+      choices.forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); });
+      mine.textContent = b.textContent;
+      tryLine.hidden = false; reveal.hidden = false;
+    });
+  });
+  reveal.addEventListener("click", function () {
+    choices.forEach(function (c, i) {
+      c.disabled = true;
+      if (i === right) c.setAttribute("data-right", ""); else if (i === pick) c.setAttribute("data-wrong", "");
+    });
+    ans.querySelector("b").textContent = pick === right ? "You were right." : "Not quite.";
+    ans.hidden = false; reveal.hidden = true;
+  });
+});
+</script>
 <div class="iso anatomy-embed" id="fig-timing-board" data-anatomy="timing-board" data-theme="light">
 <style>
 .iso{
@@ -1417,5 +1464,20 @@ if (still.matches) { setStep(12, true); update(0, true); }
 place();
 </script>
 </div>
-
+<style>
+.lp{margin:40px 0 0;padding:18px 0 0;border-top:1px solid var(--border,var(--anatomy-faint));font:14px/1.5 ui-monospace,Menlo,monospace;color:var(--muted,var(--anatomy-muted))}
+.lp p{margin:0 0 6px}
+.lp-step{text-transform:uppercase;letter-spacing:.06em;font-size:12px}
+.lp-why{color:var(--text,var(--anatomy-text));font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.lp-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0 10px}
+.lp a{color:var(--text,var(--anatomy-text));text-decoration:none}
+.lp a:hover{text-decoration:underline;text-underline-offset:3px}
+.lp-links a[rel="next"]{margin-left:auto;text-align:right}
+.lp-all{font-size:12px}
+</style><nav class="lp" aria-label="Learning path">
+<p class="lp-step">Learning path · step 16 of 16</p>
+<p class="lp-why">Builds on evals: once a judge grades every scenario, report success rate, cost per task and p50/p95 latency, and check the judge against your own grades before you trust the success rate.</p>
+<div class="lp-links"><a rel="prev" href="../evals/">← back: evals</a></div>
+<a class="lp-all" href="../?c=path">See the whole path</a>
+</nav>
 </main></body></html>
