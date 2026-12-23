@@ -20,6 +20,7 @@
   },
   "path": {
     "after": "rag-pipeline",
+    "before": "job-queue",
     "why": "Builds on the RAG pipeline: score the retrieved chunks themselves, by how much of what came back was useful and how much of what was needed came back."
   }
 }
