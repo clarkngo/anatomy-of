@@ -1580,10 +1580,18 @@ place();
 .lp a:hover{text-decoration:underline;text-underline-offset:3px}
 .lp-links a[rel="next"]{margin-left:auto;text-align:right}
 .lp-all{font-size:12px}
-</style><nav class="lp" aria-label="Learning path">
-<p class="lp-step">Learning path · step 8 of 16</p>
+.lp+.lp{margin-top:24px}
+.lp[hidden]{display:none}
+</style><nav class="lp" data-path="ai410" aria-label="AI 410: AI Engineering learning path">
+<p class="lp-step">AI 410: AI Engineering · Module 1 · step 4 of 12</p>
 <p class="lp-why">Builds on tool calling: call, read the result, call again, until the model answers or max_steps stops it.</p>
-<div class="lp-links"><a rel="prev" href="../mcp/">← back: MCP</a><a rel="next" href="../state-drawers/">next: agent memory →</a></div>
-<a class="lp-all" href="../?c=path">See the whole path</a>
+<div class="lp-links"><a rel="prev" href="../tool-calling/?path=ai410">← back: tool calling</a><a rel="next" href="../full-stack-app/?path=ai410">next: a full stack app →</a></div>
+<a class="lp-all" href="../?c=ai410">See the whole AI 410 path</a>
 </nav>
+<nav class="lp" data-path="ai420" aria-label="AI 420: Agentic AI learning path">
+<p class="lp-step">AI 420: Agentic AI · Module 1 · step 2 of 8</p>
+<p class="lp-why">Builds on tool calling: call, read the result, call again, until the model answers or max_steps stops it.</p>
+<div class="lp-links"><a rel="prev" href="../tool-calling/?path=ai420">← back: tool calling</a><a rel="next" href="../mcp/?path=ai420">next: MCP →</a></div>
+<a class="lp-all" href="../?c=ai420">See the whole AI 420 path</a>
+</nav><script>(function(){var p=new URLSearchParams(location.search).get("path"),n=document.querySelectorAll(".lp[data-path]");if(p&&[].some.call(n,function(e){return e.dataset.path===p}))n.forEach(function(e){if(e.dataset.path!==p)e.hidden=true})})()</script>
 </main></body></html>

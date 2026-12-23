@@ -100,7 +100,9 @@ a { color: inherit; }
   color: var(--muted);
 }
 .meta .count { margin-right: auto; }
-.filters { display: flex; gap: 14px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.filters-tag { margin-left: 10px; }
+.meta .count a { color: var(--strong); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .filters button {
   font: inherit;
   padding: 0;

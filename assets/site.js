@@ -1,4 +1,4 @@
-// Renders the home-page plates from anatomies.json, plus the learning path from path.json.
+// Renders the home-page plates from anatomies.json, plus one learning path per course from path.json.
 (async function () {
   const grid = document.getElementById("grid");
   const filters = document.getElementById("filters");
@@ -14,19 +14,24 @@
     return;
   }
 
-  // the learning path: figures in teaching order, each with what it builds on
-  let path = [];
+  // the learning paths, one per course: figures in teaching order, each with what it builds on
+  let paths = [];
   try {
     const res = await fetch("path.json", { cache: "no-cache" });
-    path = (await res.json()).filter((p) => entries.some((e) => e.slug === p.slug));
-  } catch (err) { path = []; }
+    paths = (await res.json())
+      .map((p) => ({ ...p, steps: p.steps.filter((st) => entries.some((e) => e.slug === st.slug)) }))
+      .filter((p) => p.steps.length);
+  } catch (err) { paths = []; }
+  const pathOf = (kind) => paths.find((p) => p.id === kind);
 
-  const kinds = ["all", ...(path.length ? ["path"] : []), ...new Set(entries.map((e) => e.kind))];
-  // the chosen collection lives in the URL (?c=systems, ?c=path), so a link to it can be shared
-  const urlName = (kind) => (kind === "all" || kind === "path" ? kind : kind + "s");
-  const label = (kind) => (kind === "path" ? "learning path" : urlName(kind));
+  const kinds = ["all", ...new Set(entries.map((e) => e.kind)), ...paths.map((p) => p.id)];
+  // the chosen collection lives in the URL (?c=systems, ?c=ai420), so a link to it can be shared;
+  // ?c=path is the old single path, which became AI 410's
+  const urlName = (kind) => (kind === "all" || pathOf(kind) ? kind : kind + "s");
+  const label = (kind) => (pathOf(kind) ? pathOf(kind).title.split(":")[0] : urlName(kind));
   const fromUrl = () => {
-    const c = (new URLSearchParams(location.search).get("c") || "").toLowerCase();
+    let c = (new URLSearchParams(location.search).get("c") || "").toLowerCase();
+    if (c === "path" && paths.length) c = paths[0].id;
     return kinds.find((k) => k !== "all" && (urlName(k) === c || k === c)) || "all";
   };
   let active = fromUrl();
@@ -44,6 +49,12 @@
     filters.innerHTML = "";
     if (kinds.length < 3) return; // one kind: nothing to filter
     for (const kind of kinds) {
+      if (kind === (paths[0] || {}).id) {
+        const tag = document.createElement("span");
+        tag.className = "filters-tag";
+        tag.textContent = "learning paths:";
+        filters.appendChild(tag);
+      }
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = label(kind);
@@ -54,11 +65,17 @@
   }
 
   function renderGrid() {
-    const onPath = active === "path";
+    const path = pathOf(active), onPath = !!path;
     const shown = onPath
-      ? path.map((p) => entries.find((e) => e.slug === p.slug))
+      ? path.steps.map((p) => entries.find((e) => e.slug === p.slug))
       : entries.filter((e) => active === "all" || e.kind === active);
-    count.textContent = onPath ? plural(shown.length, "step") + ", in order: each builds on the one before" : plural(shown.length, "figure") + ", all live";
+    count.textContent = "";
+    if (onPath) {
+      const a = document.createElement("a");
+      a.href = path.url;
+      a.textContent = path.title;
+      count.append(a, " · " + plural(shown.length, "step") + " in course order: each builds on the one before");
+    } else count.textContent = plural(shown.length, "figure") + ", all live";
     if (!shown.length) {
       grid.innerHTML = '<p class="empty">Nothing dissected here yet.</p>';
       return;
@@ -67,18 +84,18 @@
     shown.forEach((e, i) => {
       const a = document.createElement("a");
       a.className = "plate";
-      a.href = e.slug + "/";
+      a.href = e.slug + "/" + (onPath ? "?path=" + path.id : "");
       a.innerHTML = `
         <span class="corner tl"></span>
         <span class="corner tr"></span>
         <img alt="" loading="lazy">
         <div class="cap"><strong></strong><span></span></div>`;
-      a.querySelector(".tl").textContent = onPath ? "Step " + (i + 1) + " of " + shown.length : "Fig " + (entries.indexOf(e) + 1);
+      a.querySelector(".tl").textContent = onPath ? "Step " + (i + 1) + " of " + shown.length + " · M" + path.steps[i].module : "Fig " + (entries.indexOf(e) + 1);
       a.querySelector(".tr").textContent = e.kind + (e.parts ? " · " + e.parts + " parts" : "");
       const img = a.querySelector("img");
       if (e.thumb) img.src = e.thumb; else img.remove();
       a.querySelector("strong").textContent = "Anatomy of " + e.title;
-      a.querySelector(".cap span").textContent = onPath ? path[i].why : e.summary;
+      a.querySelector(".cap span").textContent = onPath ? path.steps[i].why : e.summary;
       a.setAttribute("aria-label", "Anatomy of " + e.title + ". " + e.summary);
       grid.appendChild(a);
     });

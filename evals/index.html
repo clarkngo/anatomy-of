@@ -1600,10 +1600,24 @@ place();
 .lp a:hover{text-decoration:underline;text-underline-offset:3px}
 .lp-links a[rel="next"]{margin-left:auto;text-align:right}
 .lp-all{font-size:12px}
-</style><nav class="lp" aria-label="Learning path">
-<p class="lp-step">Learning path · step 15 of 16</p>
+.lp+.lp{margin-top:24px}
+.lp[hidden]{display:none}
+</style><nav class="lp" data-path="ai410" aria-label="AI 410: AI Engineering learning path">
+<p class="lp-step">AI 410: AI Engineering · Module 4 · step 12 of 12</p>
 <p class="lp-why">Ties it together: measure every change on a golden set before you ship it.</p>
-<div class="lp-links"><a rel="prev" href="../switchyard/">← back: multi-agent orchestration</a><a rel="next" href="../timing-board/">next: Agent eval report →</a></div>
-<a class="lp-all" href="../?c=path">See the whole path</a>
+<div class="lp-links"><a rel="prev" href="../trace-recorder/?path=ai410">← back: an agent trace</a></div>
+<a class="lp-all" href="../?c=ai410">See the whole AI 410 path</a>
 </nav>
+<nav class="lp" data-path="ai420" aria-label="AI 420: Agentic AI learning path">
+<p class="lp-step">AI 420: Agentic AI · Module 4 · step 7 of 8</p>
+<p class="lp-why">Builds on the agent trace: grade the agent on a fixed set of scenarios, so you can tell whether a change made it better.</p>
+<div class="lp-links"><a rel="prev" href="../switchyard/?path=ai420">← back: multi-agent orchestration</a><a rel="next" href="../timing-board/?path=ai420">next: Agent eval report →</a></div>
+<a class="lp-all" href="../?c=ai420">See the whole AI 420 path</a>
+</nav>
+<nav class="lp" data-path="ai430" aria-label="AI 430: MLOps and AgentOps learning path">
+<p class="lp-step">AI 430: MLOps and AgentOps · Module 2 · step 2 of 9</p>
+<p class="lp-why">Builds on the registry: before a new version gets the alias, score it on a golden set against the one serving now.</p>
+<div class="lp-links"><a rel="prev" href="../model-registry/?path=ai430">← back: a model registry</a><a rel="next" href="../release-gate/?path=ai430">next: a release gate →</a></div>
+<a class="lp-all" href="../?c=ai430">See the whole AI 430 path</a>
+</nav><script>(function(){var p=new URLSearchParams(location.search).get("path"),n=document.querySelectorAll(".lp[data-path]");if(p&&[].some.call(n,function(e){return e.dataset.path===p}))n.forEach(function(e){if(e.dataset.path!==p)e.hidden=true})})()</script>
 </main></body></html>
