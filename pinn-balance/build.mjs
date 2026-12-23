@@ -557,7 +557,7 @@ place();
 `;
 
 const FIG_CSS = `
-@media (max-width:560px){.anatomy-embed .iso-callout[data-strong]{white-space:normal;max-width:88%;overflow:visible}}
+@media (max-width:560px){.anatomy-embed .iso-callout[data-strong]{white-space:normal;max-width:68%;overflow:visible}}
 .anatomy-embed .iso-plate-corner{text-transform:none}
 .anatomy-embed .pb-batten-under{fill:none;stroke:var(--anatomy-card);stroke-width:5.2;stroke-linecap:round;stroke-linejoin:round}
 .anatomy-embed .pb-batten{fill:none;stroke:var(--anatomy-lit);stroke-width:3.4;stroke-linecap:butt;stroke-linejoin:round}
