@@ -1,0 +1,25 @@
+{
+  "anatomies": {
+    "slug": "model-registry",
+    "title": "a model registry",
+    "kind": "system",
+    "summary": "A key cabinet: every registered model version hangs on its own hook, tagged with its data version and MAE, and the serving code reads whichever key wears the brass champion fob. Promote and roll back by moving the fob.",
+    "parts": 4,
+    "thumb": "model-registry/thumb.svg"
+  },
+  "predict": {
+    "q": "v3 was promoted and is serving worse forecasts. What does rolling back to v2 have to do?",
+    "choices": [
+      "Retrain v2 on its old data",
+      "Redeploy the app with v2's version number in the code",
+      "Move the champion alias back to v2"
+    ],
+    "answer": 2,
+    "try": "Step to v3's promotion, then step once more, and watch the serving box's code plate.",
+    "why": "Every version stays in the registry unchanged, and the app loads demand@champion, not a version number. Rolling back only moves the alias, so nothing is retrained and the code is never redeployed."
+  },
+  "path": {
+    "after": null,
+    "why": "Builds on experiment tracking: each logged run becomes a registered version, and an alias, not the newest run, decides which one serves."
+  }
+}
