@@ -1,0 +1,21 @@
+{
+  "anatomies": {
+    "slug": "drift-scale",
+    "title": "model drift",
+    "kind": "system",
+    "summary": "A counting scale watched two ways: a drift report that tubes this week's inputs against the training data, and a label check that compares its answers with hand counts that arrive two weeks late. Data drift shows on the first; concept drift only on the second.",
+    "parts": 5,
+    "thumb": "drift-scale/thumb.svg"
+  },
+  "predict": {
+    "q": "From week 5 the right answer for the same input changes, but this week's inputs look just like the training data. Which signal warns you?",
+    "choices": ["The drift report, comparing inputs with the training data", "Accuracy, once the true answers arrive", "Neither: if the inputs haven't moved, nothing has changed"],
+    "answer": 1,
+    "try": "Set Drift to concept and run to week 8. Watch both lamps.",
+    "why": "That's concept drift. A drift report compares input distributions, so it stays quiet when the inputs haven't moved. Only checking predictions against labels shows the model is now wrong, and that has to wait for the labels to arrive."
+  },
+  "path": {
+    "after": null,
+    "why": "Builds on evals: a model that passed its tests can still go wrong when its world moves, so watch its inputs against the training data and its answers against late labels."
+  }
+}
