@@ -1,65 +1,46 @@
 // Anatomy of domain randomization, for AI 440 Module 3 (Simulation, Synthetic Data & Sim-to-Real).
 //
 // A push-cell test bench. A pusher arm (the policy) shoves a carton along a track to a target
-// square. Behind it, a randomizer console has two dials, carton friction and carton mass, each as a
-// multiple of the spec value. In training, the dials are spun to a new draw for every episode, and
-// the band on each dial is the training range. In testing, the needles go to a held-out world and a
-// marker shows where that world sits: inside the band or outside it. Fifty lamps count the test
-// episodes that land on target.
+// square. Behind it, a randomizer console has two dials, the carton's sliding friction and its mass.
+// In training, the friction dial is spun to a new draw for every episode, and the band on the dial
+// is the training range. In testing, the needles go to a held-out world and a marker shows where
+// that world sits: inside the band or outside it. A board of 100 lamps, one per percent, shows the
+// success rate.
 //
-// Everything is the course's Sim-to-Real Lab (AI 440 Module 3 simulator): the ranges (fixed at 1.0,
-// medium friction 0.6–1.6 with mass 0.6–1.8, and the too-wide 0.1–3.0), the six held-out worlds,
-// 50 episodes per world, PPO for 150,000 steps, and the success rates, which come from the Lab's own
-// coverage model, rounded to whole episodes out of 50. Like the Lab, no physics or policy runs: the
-// way a failed push goes wrong (the carton turns off the target on sticky or heavy worlds,
-// overshoots on slippery ones, barely moves when the range was too wide) is illustrative, after
-// the lecture's worked example.
+// The numbers are the lecture's worked example (Module 3, Parts 1 and 3): the carton's friction is
+// 0.8 and its mass 0.20 kg (simulation/cell.xml). A policy trained at friction 0.8 succeeds 98% of the
+// time there and 41% on a damp carton with friction 1.3: the carton rotates off the target. Trained
+// with friction randomized from 0.6 to 1.2, it succeeds 93% at home (five points below) and 88% on the
+// damp carton. Widened to 0.1-3.0, training never converges and the policy learns to barely move;
+// the lecture gives no success rate for it, so the figure shows none. The example randomizes
+// friction only, so the mass dial stays at 0.20 kg. PPO for 150,000 steps is the AIC 3 training run.
+// No physics or policy runs: the pushes are illustrative.
 import { k, EXPAND_BUTTON, embedHtml, partsHtml, page } from "../tools/embed.mjs";
 import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
-// ---------- the model: the Sim-to-Real Lab's coverage model ----------
+// ---------- the model: the lecture's worked example ----------
+const SPEC = { f: 0.8, m: 0.2 };
 const POLICIES = [
-  { id: "fixed", name: "fixed world", btn: "fixed", label: ["FIXED", "1.0×"], fr: [1, 1], mass: [1, 1] },
-  { id: "random", name: "randomized", btn: "randomized", label: ["RANDOM", "MEDIUM"], fr: [0.6, 1.6], mass: [0.6, 1.8] },
-  { id: "wide", name: "too wide", btn: "too wide", label: ["TOO", "WIDE"], fr: [0.1, 3.0], mass: [0.6, 1.8] },
+  { id: "fixed", name: "fixed world", btn: "fixed", label: ["FIXED", "0.8"], fr: [0.8, 0.8], mass: [0.2, 0.2] },
+  { id: "random", name: "randomized", btn: "randomized", label: ["RANDOM", "0.6–1.2"], fr: [0.6, 1.2], mass: [0.2, 0.2] },
+  { id: "wide", name: "too wide", btn: "too wide", label: ["TOO WIDE", "0.1–3.0"], fr: [0.1, 3.0], mass: [0.2, 0.2] },
 ];
 const WORLDS = [
-  { id: "home", name: "home: the spec carton", short: "home", label: ["HOME", ""], f: 1, m: 1 },
-  { id: "damp", name: "damp carton", short: "damp", label: ["DAMP", ""], f: 1.3, m: 1 },
-  { id: "slippery", name: "slippery carton", short: "slippery", label: ["SLIPPERY", ""], f: 0.7, m: 1 },
-  { id: "heavy", name: "heavy carton", short: "heavy", label: ["HEAVY", ""], f: 1, m: 1.8 },
-  { id: "dampheavy", name: "damp and heavy", short: "damp + heavy", label: ["DAMP +", "HEAVY"], f: 1.5, m: 1.6 },
-  { id: "sticky", name: "very sticky carton", short: "very sticky", label: ["VERY", "STICKY"], f: 1.9, m: 1 },
+  { id: "home", name: "home carton (friction 0.8)", short: "home", label: ["HOME", "0.8"], f: 0.8, m: 0.2 },
+  { id: "damp", name: "damp carton (friction 1.3)", short: "damp", label: ["DAMP", "1.3"], f: 1.3, m: 0.2 },
 ];
-const width = (r) => Math.log(r[1] / r[0]);
-const cover = (r, v) => { const lv = Math.log(v), d = Math.max(0, Math.log(r[0]) - lv, lv - Math.log(r[1])); return Math.exp(-Math.pow(d / 0.22, 2)); };
-function success(p, w) {
-  const spread = width(p.fr) + 0.6 * width(p.mass), learns = width(p.fr) < 3;
-  const base = learns ? 0.985 - 0.045 * spread : 0.18;
-  return Math.max(0.04, base * cover(p.fr, w.f) * cover(p.mass, w.m));
-}
-const EPISODES = 50;
-// successes out of 50, per policy and world
-const HITS = POLICIES.map((p) => WORLDS.map((w) => Math.round(success(p, w) * EPISODES)));
-const inside = (r, v) => v >= r[0] - 1e-9 && v <= r[1] + 1e-9;
-// how a push goes: the usual outcome over the 50 episodes
-const OUTCOME = POLICIES.map((p, i) => WORLDS.map((w, j) => {
-  if (p.id === "wide") return "idle";
-  if (HITS[i][j] * 2 > EPISODES) return "hit";
-  return w.f < 1 ? "slide" : "stick";
-}));
-// the training draws shown: four episodes, friction and mass uniform in the range
+// success rate in percent, per policy and world; null where the lecture gives none
+const RATE = [[98, 41], [93, 88], [null, null]];
+// how a push goes: the lecture's damp carton rotates off the target; too wide barely moves
+const OUTCOME = [["hit", "stick"], ["hit", "hit"], ["idle", "idle"]];
+// the training draws shown: four episodes, friction uniform in the range
 function draws(seed, p) {
   let s = seed;
   const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-  return Array.from({ length: 4 }, () => [p.fr[0] + (p.fr[1] - p.fr[0]) * r(), p.mass[0] + (p.mass[1] - p.mass[0]) * r()]);
+  return Array.from({ length: 4 }, () => [p.fr[0] + (p.fr[1] - p.fr[0]) * r(), p.mass[0]]);
 }
 const DRAWS = POLICIES.map((p, i) => draws(4021 + i * 977, p));
-if (process.argv.includes("--table")) {
-  console.log("world".padEnd(22) + POLICIES.map((p) => p.btn.padStart(12)).join(""));
-  WORLDS.forEach((w, j) => console.log(w.name.padEnd(22) + POLICIES.map((p, i) => (HITS[i][j] + "/50 " + OUTCOME[i][j]).padStart(12)).join("")));
-  console.log(JSON.stringify(DRAWS.map((d) => d.map(([f, m]) => [f.toFixed(2), m.toFixed(2)]))));
-}
+if (process.argv.includes("--table")) console.log(JSON.stringify(DRAWS.map((d) => d.map(([f]) => f.toFixed(2)))));
 
 // ---------- world ----------
 const W = 640, H = 420;
@@ -68,11 +49,11 @@ const PLATE_H = 9, FOOT_H = 5;
 const box = (cx, cy, w, d, r = 0.8) => ({ x: cx - w / 2, y: cy - d / 2, w, d, r });
 const CON = { x: -114, y: -70, w: 228, d: 50, r: 2 }, CON_H = 14, CON_F = CON.y + CON.d;
 const DIALS = {
-  f: { cx: -82, cy: -45, lo: 0.1, hi: 3.0, major: [0.1, 0.5, 1, 2, 3], minor: [0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9, 1.5, 2.5], name: "FRICTION × SPEC" },
-  m: { cx: -32, cy: -45, lo: 0.5, hi: 2.0, major: [0.5, 1, 2], minor: [0.6, 0.7, 0.8, 0.9, 1.2, 1.4, 1.6, 1.8], name: "MASS × SPEC" },
+  f: { cx: -82, cy: -45, lo: 0.1, hi: 3.0, spec: SPEC.f, major: [0.1, 0.5, 1, 2, 3], minor: [0.2, 0.3, 0.4, 0.6, 0.7, 0.9, 1.5, 2.5], name: "SLIDING FRICTION" },
+  m: { cx: -32, cy: -45, lo: 0.1, hi: 0.4, spec: SPEC.m, major: [0.1, 0.2, 0.3, 0.4], minor: [0.15, 0.25, 0.35], name: "MASS · kg" },
 };
 const DIAL = { r: 20, h: 1.6, groove: 17.4, tick: 15.6, band: [8.4, 12.8], needle: 15, mark: [17.5, 19.8], z: CON_H + 1.6 };
-const BOARD = { x: 0, y: -64, w: 84, d: 37, r: 1 }, LAMP_X = (i) => 6 + i * 8, LAMP_Y = (r) => -58.5 + r * 6.6;
+const BOARD = { x: -1, y: -64, w: 86, d: 37, r: 1 }, LAMPS = { cols: 20, rows: 5 }, LAMP_X = (i) => 2.6 + i * 4.2, LAMP_Y = (r) => -58.5 + r * 6.6;
 const WIN = { steps: { x: 90, y: -65, w: 20, d: 7 }, hits: { x: 90, y: -50, w: 20, d: 7 } };
 const TRACK = { x: -112, y: -6, w: 214, d: 38, r: 2 }, TRACK_H = 8, YC = TRACK.y + TRACK.d / 2;
 const INLAY = { x: -84, y: 0, w: 182, d: 26, r: 1 };
@@ -80,7 +61,7 @@ const TARGET = { x: 45, y: YC - 10, w: 20, d: 20 }, XT = 55;
 const HOUSE = { x: -110, y: YC - 10, w: 22, d: 20, r: 1.2 }, HOUSE_H = 12, MOTOR = { x: -99, y: YC, r: 6.5, h: 9 };
 const CART = { half: 7, h: 11, x0: -62 }, PAD0 = -84;
 const PANEL = { x: -112, y: 42, w: 224, d: 24, r: 2 }, PANEL_H = 5, ROW_Y = 52;
-const POL_X = (i) => -100 + i * 12, WORLD_X = (i) => -54 + i * 13, PHASE_X = (i) => 42 + i * 12, RES_X = { hit: 78, miss: 92 };
+const POL_X = (i) => -96 + i * 14, WORLD_X = (i) => -36 + i * 16, PHASE_X = (i) => 14 + i * 14, RES_X = { hit: 64, miss: 80 };
 
 const P = k.fitProjection(
   [...k.boxCorners(PLATE, -PLATE_H - FOOT_H, 0), [CON.x, CON.y, CON_H + 2], [CON.x + CON.w, CON.y, CON_H + 2], [MOTOR.x, MOTOR.y, TRACK_H + HOUSE_H + MOTOR.h + 1]],
@@ -183,9 +164,9 @@ function dialStatic(key) {
   out.push(L(k.ring(d.cx, d.cy, DIAL.groove, zt, P, 64) + k.ring(d.cx, d.cy, DIAL.tick, zt, P, 64), { tone: "lo" }));
   const tick = (v, len) => { const [x0, y0] = dialAt(G, d, v, DIAL.tick), [x1, y1] = dialAt(G, d, v, DIAL.tick - len); return k.lineOnTop([x0, y0], [x1, y1], zt, P); };
   out.push(L(d.minor.map((v) => tick(v, 1.3)).join(""), { tone: "lo" }));
-  out.push(L(d.major.filter((v) => v !== 1).map((v) => tick(v, 2.4)).join(""), { tone: "mid" }));
-  out.push(L(tick(1, 3), { tone: "hi" }));
-  d.major.forEach((v) => { const [x, y] = dialAt(G, d, v, DIAL.r + 3.4); out.push(topText(x, y + 0.8, z, String(v), 2, v === 1 ? "hi" : "lo", "middle")); });
+  out.push(L(d.major.filter((v) => v !== d.spec).map((v) => tick(v, 2.4)).join(""), { tone: "mid" }));
+  out.push(L(tick(d.spec, 3), { tone: "hi" }));
+  d.major.forEach((v) => { const [x, y] = dialAt(G, d, v, DIAL.r + 3.4); out.push(topText(x, y + 0.8, z, String(v), 2, v === d.spec ? "hi" : "lo", "middle")); });
   out.push(topText(d.cx, d.cy + DIAL.r + 3, z, d.name, 1.9, "mid", "middle"));
   return out.join("");
 }
@@ -196,12 +177,12 @@ function dial(key) {
 function board() {
   const z = CON_H, out = [];
   out.push(S(k.slabOf(BOARD, z, 0.5, P, 2), { tone: "lo", crease: "none" }));
-  for (let r = 0; r < 5; r++) for (let i = 0; i < 10; i++) {
+  for (let r = 0; r < LAMPS.rows; r++) for (let i = 0; i < LAMPS.cols; i++) {
     const x = LAMP_X(i), y = LAMP_Y(r);
-    out.push(`<g data-tl="${r * 10 + i}">${S(k.cylinder(x, y, 1.5, z + 0.5, 0.7, P, 14), { tone: "mid" })}</g>`);
+    out.push(`<g data-tl="${r * LAMPS.cols + i}">${S(k.cylinder(x, y, 1.35, z + 0.5, 0.7, P, 14), { tone: "mid" })}</g>`);
   }
   out.push(screws(k.corners(BOARD, 1.4), z + 0.5, 0.3));
-  out.push(topText(BOARD.x + BOARD.w / 2, BOARD.y + BOARD.d + 3.2, z, "50 TEST EPISODES · LIT: ON TARGET", 1.8, "mid", "middle"));
+  out.push(topText(BOARD.x + BOARD.w / 2, BOARD.y + BOARD.d + 3.2, z, "SUCCESS RATE · ONE LAMP PER 1% OF EPISODES", 1.8, "mid", "middle"));
   for (const [key, label] of [["steps", "PPO STEPS"], ["hits", "ON TARGET"]]) {
     const w = WIN[key];
     out.push(S(k.slabOf({ ...w, r: 0.6 }, z, 0.5, P, 2), { tone: "lo", crease: "none" }));
@@ -288,7 +269,7 @@ function panel() {
 
 // ---------- assemble ----------
 const part = (id, svg) => `<g data-part="${id}">${svg}</g>`;
-const FIGURE_LABEL = `A push-cell test bench. On a track, a pusher arm, the policy, pushes a carton from a start line to a target square. Behind it, a randomizer console has two dials, carton friction and carton mass, each read as a multiple of the spec value; a band on each dial marks the range the policy was trained on, and in a test a marker shows the held-out world's value, inside or outside the band. Fifty lamps on the console count the test episodes that end on target. On a panel in front, lamps choose the policy (fixed, randomized, too wide), the test world, and show the phase and whether the push landed.`;
+const FIGURE_LABEL = `A push-cell test bench. On a track, a pusher arm, the policy, pushes a carton from a start line to a target square. Behind it, a randomizer console has two dials, the carton's sliding friction (spec 0.8) and its mass (0.20 kg); a band on each dial marks the range the policy was trained on, and in a test a marker shows the held-out world's value, inside or outside the band. A board of 100 lamps, one per percent, shows the success rate. On a panel in front, lamps choose the policy (fixed at 0.8, randomized from 0.6 to 1.2, or too wide, 0.1 to 3.0) and the test world (home at 0.8 or the damp carton at 1.3), and show the phase and whether the push landed.`;
 
 const initial = { pol: 1, world: 1 };
 const BODY = [
@@ -309,22 +290,22 @@ let svg = k.figureSvg({ width: W, height: H, label: FIGURE_LABEL, body: BODY });
 for (const key of ["f", "m"]) {
   const p = POLICIES[initial.pol], r = key === "f" ? p.fr : p.mass;
   svg = svg.replace(`<g data-band="${key}"></g>`, `<g data-band="${key}">${bandSvg(k, G, DIALS[key], r[0], r[1], false)}</g>`)
-    .replace(`<g data-needle="${key}"></g>`, `<g data-needle="${key}">${needleSvg(k, G, DIALS[key], 1)}</g>`);
+    .replace(`<g data-needle="${key}"></g>`, `<g data-needle="${key}">${needleSvg(k, G, DIALS[key], DIALS[key].spec)}</g>`);
 }
 
 // ---------- parts ----------
 const PARTS = [
-  { id: "cell", act: "cell", title: "Push cell and carton", fact: "the cell: arm, table, carton · simulation/cell.xml (MuJoCo)", text: "The lesson's task: a small arm pushes a carton to a target. In AIC 3 the cell is simulation/cell.xml in MuJoCo, and the carton is a 0.20 kg box with friction 0.8. Those spec values are the 1.0 on each dial." },
-  { id: "pusher", act: "pusher", title: "Pusher arm (the policy)", fact: "PPO · 150,000 steps · CPU · train.py", text: "The policy that does the pushing, trained with PPO in Stable-Baselines3 for 150,000 steps on CPU. It reads positions, not pixels. A policy that only ever pushed the spec carton learns the simulator, not the task." },
-  { id: "friction", act: "friction", title: "Friction dial", fact: "friction × spec · fixed 1.0 · medium 0.6–1.6 · too wide 0.1–3.0", text: "Each training episode, randomize() draws the carton's sliding friction as the spec value times a factor from cfg.FRICTION_RANGE, changing model.geom_friction directly instead of reloading the XML. The band is the range; the needle is the draw." },
-  { id: "mass", act: "mass", title: "Mass dial", fact: "mass × spec · 0.6–1.8 when randomized", text: "The same for the carton's mass, from cfg.MASS_RANGE (0.6–1.8 × the spec carton in the Lab), through model.body_mass. The fixed policy keeps both dials at 1.0 for every episode." },
-  { id: "tally", act: "tally", title: "Test lamps", fact: "50 episodes per held-out world · report each world", text: "evaluate.py runs each policy for 50 episodes on each held-out world. A lit lamp is an episode that ended on target. Report every world, not the average: one world at 20% matters more than an average of 85%." },
-  { id: "policy", act: "policy", title: "Policy selector", fact: "fixed · randomized (medium + mass) · too wide", text: "Fixed trains at 1.0 on both dials. Randomized trains across friction 0.6–1.6 and mass 0.6–1.8, and gives up a few points at home for robustness. Too wide (friction 0.1–3.0) never learns: the same push can't work on ice and on rubber." },
-  { id: "world", act: "world", title: "Held-out worlds", fact: "held-out worlds stand in for reality · same simulator, same blind spots", text: "Six test worlds from the Lab: home, damp (1.3×), slippery (0.7×), heavy (1.8× mass), damp and heavy, and very sticky (1.9×). They stand in for the real cell, with one honest limit: they come from the same simulator, so they share its blind spots." },
+  { id: "cell", act: "cell", title: "Push cell and carton", fact: "simulation/cell.xml · carton 0.20 kg, friction 0.8", text: "The lesson's task: a small arm pushes a carton to a target. In AIC 3 the cell is simulation/cell.xml in MuJoCo, and the carton is a box of 0.20 kg with friction 0.8. Those spec values are the bright tick on each dial." },
+  { id: "pusher", act: "pusher", title: "Pusher arm (the policy)", fact: "PPO · 150,000 steps · CPU · train.py", text: "The policy that does the pushing, trained with PPO in Stable-Baselines3 for 150,000 steps on CPU. It reads positions, not pixels. A policy that only ever practised on one carton learns the simulator, not the task: it pushes at the angle that worked when the carton slid easily." },
+  { id: "friction", act: "friction", title: "Friction dial", fact: "sliding friction · fixed 0.8 · randomized 0.6–1.2 · too wide 0.1–3.0", text: "Each training episode, randomize() draws a new sliding friction for the carton from the range, changing model.geom_friction directly instead of reloading the XML. The band is the range; the needle is this episode's draw." },
+  { id: "mass", act: "mass", title: "Mass dial", fact: "mass 0.20 kg · not randomized in the lecture's example", text: "The carton's mass, 0.20 kg in cell.xml. AIC 3 randomizes mass too (model.body_mass), but the lecture's worked example varies friction only, so here the dial stays at 0.20 kg for every episode." },
+  { id: "tally", act: "tally", title: "Success lamps", fact: "success rate · one lamp per percent", text: "The share of test episodes that end on target, one lamp per percent. In AIC 3, evaluate.py runs each policy for 50 episodes on each held-out world. Report each world, not the average: one world at 20% matters more than an average of 85%." },
+  { id: "policy", act: "policy", title: "Policy selector", fact: "fixed 0.8 · randomized 0.6–1.2 · too wide 0.1–3.0", text: "Fixed trains at friction 0.8 only: 98% at home. Randomized trains from 0.6 to 1.2 and gives up five points at home (93%) for 88% on the damp carton. Too wide, 0.1 to 3.0, never converges: the same push can't work on ice and on rubber, so the policy learns to barely move." },
+  { id: "world", act: "world", title: "Held-out world", fact: "held-out worlds stand in for reality · same simulator, same blind spots", text: "The lecture's damp carton has friction 1.3, a value neither policy trained on. Held-out worlds like it stand in for the real cell, with one honest limit: they come from the same simulator, so they share its blind spots." },
 ];
 
 const DATA = {
-  P, W, H, DIALS, DIAL, YC, TRACK_H, CART, PAD0, XT, POLICIES, WORLDS, HITS, OUTCOME, DRAWS, EPISODES,
+  P, W, H, DIALS, DIAL, YC, TRACK_H, CART, PAD0, XT, POLICIES, WORLDS, RATE, OUTCOME, DRAWS, LAMPS: 100, SPEC,
   parts: Object.fromEntries(PARTS.map(({ id, act, fact }) => [id, { act, fact }])),
   callAt: { tally: at([BOARD.x + BOARD.w, BOARD.y + 2, CON_H + 0.5]), steps: at([WIN.steps.x, WIN.steps.y + 3.5, CON_H + 0.5]) },
 };
@@ -356,7 +337,7 @@ const clamp = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t);
 const ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 const fmt = (n) => String(n).replace(/(\\d)(?=(\\d{3})+$)/g, "$1,");
-const x1 = (v) => v.toFixed(v < 1 ? 2 : 1).replace(/0$/, "").replace(/\\.$/, "") + "×";
+const fv = (v) => v.toFixed(2).replace(/0$/, "");
 function announce(text) { if (liveText.textContent !== text) liveText.textContent = text; }
 
 // ---------- one push ----------
@@ -377,17 +358,17 @@ const restPose = () => ({ pf: D.PAD0, cx: D.CART.x0, cy: D.YC, yaw: 0 });
 
 // ---------- state ----------
 let pi = 1, wi = 1, ph = 0, phT = 0, selected = null;
-const needle = { f: 1, m: 1 };
+const needle = { f: D.SPEC.f, m: D.SPEC.m };
 const pol = () => D.POLICIES[pi], world = () => D.WORLDS[wi];
-const hits = () => D.HITS[pi][wi], outcome = () => D.OUTCOME[pi][wi];
+const rate = () => D.RATE[pi][wi], outcome = () => D.OUTCOME[pi][wi];
 const inBand = (key) => { const r = key === "f" ? pol().fr : pol().mass, v = key === "f" ? world().f : world().m; return v >= r[0] - 1e-9 && v <= r[1] + 1e-9; };
-// which of the 50 lamps light: the successes spread evenly through the run
-const litAt = (i, n) => Math.floor((i + 1) * n / D.EPISODES) > Math.floor(i * n / D.EPISODES);
+// which of the 100 lamps light: the successes spread evenly across the board
+const litAt = (i, n) => Math.floor((i + 1) * n / D.LAMPS) > Math.floor(i * n / D.LAMPS);
 function episode() { return Math.min(NEP - 1, Math.floor(phT / EP)); }
 function targets() {
   if (ph === 1) { const [f, m] = D.DRAWS[pi][episode()]; return { f, m }; }
   if (ph === 2) return { f: world().f, m: world().m };
-  return { f: 1, m: 1 };
+  return { f: D.SPEC.f, m: D.SPEC.m };
 }
 function pose() {
   if (ph === 1) {
@@ -409,10 +390,9 @@ function update(dt, calm) {
     const lv = Math.log(needle[key]), lt = Math.log(tg[key]);
     needle[key] = calm ? tg[key] : Math.exp(follow(lv, lt, 5.5, dt));
     if (needle[key] !== tg[key]) busy = true;
-    const d = D.DIALS[key], r = key === "f" ? p.fr : p.mass;
-    setHtml(bands[key], bandSvg(K, D, d, r[0], r[1], ph === 2 && inBand(key) && (key === "f" ? world().f !== 1 : world().m !== 1)));
+    const d = D.DIALS[key], r = key === "f" ? p.fr : p.mass, v = key === "f" ? world().f : world().m;
+    setHtml(bands[key], bandSvg(K, D, d, r[0], r[1], ph === 2 && inBand(key) && r[0] !== r[1]));
     setHtml(needles[key], needleSvg(K, D, d, needle[key]));
-    const v = key === "f" ? world().f : world().m;
     setHtml(markers[key], ph === 2 ? markerSvg(K, D, d, v, inBand(key)) : "");
   }
   const ps = pose();
@@ -425,50 +405,49 @@ function update(dt, calm) {
   const done = ph === 2 && phT >= 2.2;
   setLit(resLamps.hit, done && outcome() === "hit");
   setLit(resLamps.miss, done && outcome() !== "hit");
-  const shown = ph === 2 ? Math.floor(clamp((phT - 0.7) / 2.2) * D.EPISODES) : 0;
+  const shown = ph === 2 ? Math.floor(clamp((phT - 0.7) / 2.2) * D.LAMPS) : 0;
   let n = 0;
-  for (let i = 0; i < D.EPISODES; i++) { const on = i < shown && litAt(i, hits()); if (on) n++; setLit(tl[i], on); }
+  for (let i = 0; i < D.LAMPS; i++) { const on = rate() != null && i < shown && litAt(i, rate()); if (on) n++; setLit(tl[i], on); }
   setText(wins.steps, ph === 0 ? "0" : ph === 1 ? fmt(Math.round(150 * clamp(phT / PH_END[1])) * 1000) : "150,000");
-  setText(wins.hits, ph === 2 ? n + "/" + (shown || 0) : "–");
+  setText(wins.hits, ph === 2 && rate() != null ? n + "%" : "–");
   return busy;
 }
 
 // ---------- words ----------
+const NEVER = "training never converged: the policy barely moves";
 function testText() {
-  const p = pol(), w = world(), h = hits(), fx = D.HITS[0][wi];
-  const vs = pi === 0 ? "" : " · fixed policy " + fx + "/50";
-  return w.short + ": " + h + "/50 on target" + vs;
+  const w = world(), r = rate();
+  if (r == null) return w.short + " carton: " + NEVER;
+  return w.short + " carton (" + fv(w.f) + "): " + r + "% on target" + (pi === 0 ? "" : " · fixed policy " + D.RATE[0][wi] + "%");
 }
 function stepText() {
   const p = pol(), w = world();
   if (ph === 0) return p.name + " policy · test on the " + w.name + " · press → to train";
-  if (ph === 1) return "training " + p.name + ": each episode draws friction and mass from the bands";
+  if (ph === 1) return "training " + p.name + ": each episode draws a friction from the band";
   return testText();
 }
 function readoutText() {
   if (selected) return D.parts[selected].fact;
-  if (ph === 0) return pol().btn + " · " + world().short;
-  if (ph === 1) return "episode draw · friction " + x1(needle.f) + " · mass " + x1(needle.m);
-  return phT >= TEST_END ? testText() : world().short + " · testing 50 episodes";
+  if (ph === 0) return pol().btn + " · " + world().short + " carton";
+  if (ph === 1) return "episode draw · friction " + fv(needle.f) + " · mass 0.20 kg";
+  return phT >= TEST_END ? testText() : world().short + " carton · testing";
 }
 function labels() {
   const p = pol(), w = world();
   const put = (id, at, [lx, ly], side, text, more) => co.put(id, { at, dx: lx - at[0], dy: ly - at[1], side, text, ...more });
   const dialPoint = (key, v, r) => { const d = D.DIALS[key], [x, y] = dialAt(D, d, v, r); return iso([x, y, D.DIAL.z], D.P); };
-  const range = (r) => r[0] === r[1] ? "fixed at " + x1(r[0]) : "trained " + x1(r[0]) + "–" + x1(r[1]);
+  const range = (r) => r[0] === r[1] ? "fixed at " + fv(r[0]) : "trained " + fv(r[0]) + "–" + fv(r[1]);
   co.begin();
   const mid = (r) => Math.sqrt(r[0] * r[1]);
   if (ph < 2) {
-    put("bandf", dialPoint("f", mid(p.fr), (D.DIAL.band[0] + D.DIAL.band[1]) / 2), [14, 56], "right", "friction " + range(p.fr), { strong: ph === 0 });
-    put("bandm", dialPoint("m", mid(p.mass), (D.DIAL.band[0] + D.DIAL.band[1]) / 2), [300, 22], "right", "mass " + range(p.mass), { minor: true });
+    put("bandf", dialPoint("f", mid(p.fr), (D.DIAL.band[0] + D.DIAL.band[1]) / 2), [14, 24], "right", "friction " + range(p.fr), { strong: ph === 0, minor: ph === 1 });
+    put("bandm", dialPoint("m", D.SPEC.m, (D.DIAL.band[0] + D.DIAL.band[1]) / 2), [626, 22], "left", "mass 0.20 kg, not randomized here", { minor: true });
   }
-  if (ph === 1) put("draw", dialPoint("f", needle.f, D.DIAL.needle), [14, 80], "right", "this episode: friction " + x1(needle.f), { strong: true });
+  if (ph === 1) put("draw", dialPoint("f", needle.f, D.DIAL.needle), [14, 48], "right", "this episode: friction " + fv(needle.f), { strong: true });
   if (ph === 2) {
-    const tf = w.f === 1 ? "friction 1.0× (spec)" : "friction " + x1(w.f) + (inBand("f") ? " · inside the band" : " · outside the band");
-    put("mf", dialPoint("f", w.f, D.DIAL.mark[1]), [14, 56], "right", tf, { strong: true });
-    const tm = w.m === 1 ? "mass 1.0× (spec)" : "mass " + x1(w.m) + (inBand("m") ? " · inside the band" : " · outside the band");
-    put("mm", dialPoint("m", w.m, D.DIAL.mark[1]), [300, 22], "right", tm, { minor: w.m === 1 });
-    if (phT >= TEST_END) put("tally", D.callAt.tally, [626, 56], "left", hits() + "/50 on target" + (pi === 0 ? "" : " · fixed: " + D.HITS[0][wi] + "/50"), { strong: true });
+    put("mf", dialPoint("f", w.f, D.DIAL.mark[1]), [14, 24], "right", w.short + " carton: friction " + fv(w.f) + (inBand("f") ? " · inside the band" : " · outside the band"), { strong: true });
+    put("mm", dialPoint("m", w.m, D.DIAL.mark[1]), [626, 22], "left", "mass 0.20 kg", { minor: true });
+    if (phT >= TEST_END) put("tally", D.callAt.tally, [626, 56], "left", rate() == null ? "never converged: no success rate" : rate() + "% on target" + (pi === 0 ? "" : " · fixed: " + D.RATE[0][wi] + "%"), { strong: true });
   }
   co.end();
 }
@@ -500,8 +479,8 @@ function select(id) {
 }
 
 // ---------- loop, tour and input ----------
-// the Lab's guided tour: fixed at home, the gap, randomized, a world outside the band, too wide
-const TOUR = [[0, 0], [0, 1], [1, 1], [1, 5], [2, 0]];
+// the lecture's story: fixed at home, the gap on the damp carton, randomized there and at home, too wide
+const TOUR = [[0, 0], [0, 1], [1, 1], [1, 0], [2, 1]];
 let touring = !still.matches, tourIx = 0, tourClock = 0, idleTimer = 0, visible = false, frame = 0, lastT = 0;
 function tourTick(dt) {
   tourClock += dt;
@@ -551,13 +530,13 @@ polBtn.addEventListener("click", nextPol);
 worldBtn.addEventListener("click", nextWorld);
 btn("test").addEventListener("click", toTest);
 const ACTS = {
-  cell: () => setRun(0, 1, 2),
+  cell: () => setRun(0, 0, 2),
   pusher: () => setRun(1, 0, 1),
   friction: () => setRun(1, 1, 2),
-  mass: () => setRun(1, 3, 2),
-  tally: () => setRun(1, 5, 2),
-  policy: () => setRun(2, 0, 2),
-  world: () => setRun(0, 2, 2),
+  mass: () => setRun(1, 0, 0),
+  tally: () => setRun(1, 0, 2),
+  policy: () => setRun(2, 1, 2),
+  world: () => setRun(0, 1, 2),
 };
 for (const item of items) {
   const id = item.dataset.select;
@@ -582,10 +561,10 @@ const plateBody = k.plateHtml({
   hint: "→ run · P policy · W world · L labels",
   readout: "press → to train",
   keys: [
-    { mark: "lit", label: "Lit: the needles, the chosen policy and world, and each test episode that lands on target" },
+    { mark: "lit", label: "Lit: the needles, the chosen policy and world, and one success lamp per percent of test episodes on target" },
     { mark: "flat", label: "Band on a dial: the training range · triangle: the held-out world, hollow when it is outside the band" },
   ],
-  caption: `The task, ranges, worlds and success rates are AI 440 Module 3's Sim-to-Real Lab: a fixed policy trained at 1.0× the spec carton, a randomized one trained across friction 0.6–1.6× and mass 0.6–1.8×, and a too-wide one (friction 0.1–3.0×) that never learns. Counts out of 50 come from the Lab's own coverage model, rounded to whole episodes, so they can differ by a point from its percentages; like the Lab, no physics or policy runs here. The pushes are illustrative: on a sticky or heavy carton the push turns it off the target, as in the lecture's worked example; on a slippery one it overshoots. Held-out worlds stand in for reality and share the simulator's blind spots.`,
+  caption: `The numbers are the lecture's worked example in AI 440 Module 3: a carton with friction 0.8 and mass 0.20 kg. Trained at 0.8 only, the policy succeeds 98% of the time there and 41% on a damp carton with friction 1.3, where it pushes at the angle that worked when the carton slid easily and the carton rotates off the target. Trained with friction randomized from 0.6 to 1.2, it succeeds 93% at home, five points lower, and 88% on the damp carton, just outside its band. Widened to 0.1–3.0, training never converges and the policy learns to barely move; the lecture gives no success rate for it, so none is shown. The example randomizes friction only, so mass stays at 0.20 kg. No physics or policy runs here: the pushes are illustrative. A held-out world stands in for reality and shares the simulator's blind spots.`,
   body: `<div class="iso-stage" tabindex="0" role="slider" aria-label="Domain randomization test bench. Arrow keys step from ready to training to testing; End jumps to the test; P chooses the policy; W chooses the held-out world; hover or tap a part to read about it." aria-valuemin="0" aria-valuemax="2" aria-valuenow="0" aria-valuetext="ready">${svg}${calloutLayer(W, H)}</div>
 <div class="pc-controls"><button type="button" class="pc-btn" data-prev aria-label="Back one step" disabled>←</button><button type="button" class="pc-btn pc-next" data-next><span>Train</span> →</button><button type="button" class="pc-btn" data-test aria-keyshortcuts="End">Test now</button><span class="pc-right"></span><button type="button" class="pc-btn" data-polbtn aria-keyshortcuts="P">Policy: <span>randomized</span></button><button type="button" class="pc-btn" data-worldbtn aria-keyshortcuts="W">World: <span>damp</span></button>${LABELS_BUTTON}${EXPAND_BUTTON}<span class="pc-live" aria-live="polite" data-live></span></div>`,
 });
@@ -595,11 +574,11 @@ const html = embedHtml({
   plate: plateBody,
   parts: partsHtml(PARTS, { tip: "Point at a part, or focus it, to find it in the figure. Click or press Enter to set up a run that shows it." }),
   css: CALLOUT_CSS + CSS,
-  task: "Train the fixed policy and test it on the damp carton. Then switch to randomized and test again: where is the damp carton's marker now, and what did the randomized policy give up at home?",
+  task: "Train the fixed policy and test it on the damp carton. Then switch to randomized and test again: is the damp carton inside the new band, and what did the randomized policy give up at home?",
   live,
 });
 page("domain-randomizer", html, {
   title: "Anatomy of domain randomization",
-  lede: "A push-cell test bench with randomizer dials: spin friction and mass to a new draw every training episode, then test on a held-out carton and see whether it falls inside the band the policy trained on.",
-  credit: `From AI 440 Module 3, Simulation, Synthetic Data &amp; Sim-to-Real (City University of Seattle, CC BY 4.0). The ranges, worlds and success model are the module's Sim-to-Real Lab.`,
+  lede: "A push-cell test bench with randomizer dials: spin the carton's friction to a new draw every training episode, then test on a damp carton the policy never saw and see whether it still lands on target.",
+  credit: `From AI 440 Module 3, Simulation, Synthetic Data &amp; Sim-to-Real (City University of Seattle, CC BY 4.0). The numbers are the lecture's worked example on domain randomization.`,
 });
