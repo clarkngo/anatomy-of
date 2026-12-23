@@ -121,6 +121,54 @@ body{margin:0;background:var(--anatomy-page);color:var(--text);font:16px/1.6 sys
 </style>
 <nav class="pc-nav"><a href="../">← anatomy/of</a></nav>
 <header class="pc-head"><h1>Anatomy of embeddings</h1><p>An embedding model turns text into a list of numbers, and texts that mean the same thing get numbers that point the same way. Here those numbers become places on a table. Compare <a href="../rag-pipeline/">the RAG pipeline</a>, whose word-count scorer only sees shared words.</p></header>
+<style>
+.pq-wrap{max-width:650px;margin:0 auto;padding:0 16px}
+.pc-page .pq-wrap{max-width:none;padding:0}
+.pq{margin:18px 0 6px;padding:14px 16px;border:1px solid var(--border,var(--anatomy-faint));background:var(--surface,var(--anatomy-card));color:var(--text,var(--anatomy-text));font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.pq p{margin:0 0 8px}
+.pq-kicker{font:12px/1.4 ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--muted,var(--anatomy-muted))}
+.pq-q{font-weight:600}
+.pq-choices{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.pq button{font:13px/1.3 ui-monospace,Menlo,monospace;color:inherit;background:transparent;border:1px solid var(--border,var(--anatomy-faint));padding:6px 10px;cursor:pointer;text-align:left}
+.pq button:hover:not(:disabled){border-color:var(--text,var(--anatomy-text))}
+.pq button[aria-pressed="true"]{border-color:var(--text,var(--anatomy-text));font-weight:700}
+.pq button:disabled{cursor:default}
+.pq button[data-right]{border-color:var(--text,var(--anatomy-text));border-width:2px}
+.pq button[data-right]::before{content:"✓ "}
+.pq button[data-wrong]{opacity:.6;text-decoration:line-through}
+.pq-try,.pq-ans{color:var(--muted,var(--anatomy-muted))}
+.pq-ans b{color:var(--text,var(--anatomy-text))}
+.pq [hidden]{display:none!important}
+</style><div class="pq-wrap"><section class="pq" data-answer="2" aria-labelledby="pq-embeddings">
+<p class="pq-kicker">Predict first</p>
+<p class="pq-q" id="pq-embeddings">Score “Can I send back a worn jacket?” by word counts instead of meaning. Which card does it land nearest?</p>
+<div class="pq-choices" role="group" aria-label="Your prediction"><button type="button" data-choice="0" aria-pressed="false">30-day returns</button><button type="button" data-choice="1" aria-pressed="false">Final sale</button><button type="button" data-choice="2" aria-pressed="false">55L back panel</button></div>
+<p class="pq-try" hidden aria-live="polite">Your guess: <span class="pq-mine"></span>. Now try it: Drop in that phrase, then press the scorer button to switch to word counts.</p>
+<button type="button" class="pq-reveal" hidden>Show the answer</button>
+<p class="pq-ans" hidden aria-live="polite"><b></b> Word counts only see shared words, and “back” is in “55L back panel”. Scored by meaning, the phrase lands among the return-policy cards instead (final sale 0.73, 30-day returns 0.70).</p>
+</section></div><script>
+document.querySelectorAll(".pq").forEach(function (card) {
+  var right = Number(card.getAttribute("data-answer")), pick = -1;
+  var choices = card.querySelectorAll("[data-choice]"), tryLine = card.querySelector(".pq-try"),
+      reveal = card.querySelector(".pq-reveal"), ans = card.querySelector(".pq-ans"), mine = card.querySelector(".pq-mine");
+  choices.forEach(function (b) {
+    b.addEventListener("click", function () {
+      pick = Number(b.getAttribute("data-choice"));
+      choices.forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); });
+      mine.textContent = b.textContent;
+      tryLine.hidden = false; reveal.hidden = false;
+    });
+  });
+  reveal.addEventListener("click", function () {
+    choices.forEach(function (c, i) {
+      c.disabled = true;
+      if (i === right) c.setAttribute("data-right", ""); else if (i === pick) c.setAttribute("data-wrong", "");
+    });
+    ans.querySelector("b").textContent = pick === right ? "You were right." : "Not quite.";
+    ans.hidden = false; reveal.hidden = true;
+  });
+});
+</script>
 <div class="iso anatomy-embed" id="fig-embeddings" data-anatomy="embeddings" data-theme="light">
 <style>
 .iso{

@@ -1,0 +1,114 @@
+{
+  "tokens": {
+    "q": "You keep chatting long after the context window is full. What does the model lose first?",
+    "choices": ["Your newest message", "The system prompt at the very start", "Nothing: it squeezes old turns smaller"],
+    "answer": 1,
+    "try": "Send turns until the tape is full, and watch its far end.",
+    "why": "The window is a fixed-length tape. New tokens push in at one end and the oldest fall off the other, and the system prompt is the oldest of all, so the model forgets its instructions first."
+  },
+  "language-model-bench": {
+    "q": "Ask for the next word after “the cat sat on the” several times. Do you get the same word every time?",
+    "choices": ["Yes: it always picks the most likely word", "Not always: it draws a word from the odds"],
+    "answer": 1,
+    "try": "Press Draw a few times on the same sentence.",
+    "why": "The model works out odds for every candidate, then a random draw picks one, so a likely word usually wins but not always. Turning the temperature down makes the top word win more often."
+  },
+  "embeddings": {
+    "q": "Score “Can I send back a worn jacket?” by word counts instead of meaning. Which card does it land nearest?",
+    "choices": ["30-day returns", "Final sale", "55L back panel"],
+    "answer": 2,
+    "try": "Drop in that phrase, then press the scorer button to switch to word counts.",
+    "why": "Word counts only see shared words, and “back” is in “55L back panel”. Scored by meaning, the phrase lands among the return-policy cards instead (final sale 0.73, 30-day returns 0.70)."
+  },
+  "rag-pipeline": {
+    "q": "Retrieval always hands the model k chunks. Does that make the answer grounded?",
+    "choices": ["Yes: it always has k chunks to read", "Only if the fact is in one of those chunks"],
+    "answer": 1,
+    "try": "Ask a question, then lower k and watch the GROUNDED lamp on the model.",
+    "why": "Top-k always returns k chunks, even weak ones. The model reads only those, so if the fact is not among them it has nothing true to quote, and the lamp stays dark."
+  },
+  "tool-calling": {
+    "q": "The model decides to look up an order. Who actually runs the lookup function?",
+    "choices": ["The model", "Your app", "Both, taking turns"],
+    "answer": 1,
+    "try": "Step through one question and watch which side of the wall the function runs on.",
+    "why": "The model only writes a call slip: a tool name and its arguments. Your app checks it, runs the function in its own cabinet and passes the result back for the model to read."
+  },
+  "agentic-loop": {
+    "q": "The model keeps calling tools and never says FINAL. How does the loop end?",
+    "choices": ["It runs until it finds the answer", "The max_steps gate drops and stops it", "The model crashes when it runs out of tools"],
+    "answer": 1,
+    "try": "Step the loop until it stops, and watch the gate.",
+    "why": "Each turn adds a result to the context and goes round again. Only a FINAL answer or the max_steps limit ends it, which is why every agent needs a step budget."
+  },
+  "guardrail": {
+    "q": "The model sends a tool call with a missing field. What happens to it?",
+    "choices": ["It runs anyway and logs a warning", "It is dropped without a word", "Its error goes back to the model to fix, up to max_retries"],
+    "answer": 2,
+    "try": "Feed a bad call through the gauge.",
+    "why": "The guardrail validates every call before it runs. A bad one never runs: it is stamped with its validation error and sent back, so the model can correct it, until max_retries runs out."
+  },
+  "prompt-injection": {
+    "q": "Is there one defence on the bench that stops every attack by itself?",
+    "choices": ["Yes, a strong system prompt", "Yes, filtering the fetched text", "No: each one stops one attack and misses another"],
+    "answer": 2,
+    "try": "Fetch a poisoned page, then switch the defences on one at a time.",
+    "why": "The system prompt, the user's request and every fetched document ride one conveyor into one context, so the model cannot tell orders from data. Each defence closes one gap, which is why they are stacked."
+  },
+  "evals": {
+    "q": "A prompt change raises the pass rate. Can some tests still get worse?",
+    "choices": ["No: a higher pass rate means every test held", "Yes: an average can hide regressions"],
+    "answer": 1,
+    "try": "Switch the prompt and compare the cards, not just the pass rate.",
+    "why": "The pass rate is an average. Some cards can flip from pass to fail while more flip the other way, so you compare case by case before you ship."
+  },
+  "full-stack-app": {
+    "q": "The session cookie has expired. How far does the request get?",
+    "choices": ["To the database, which returns nothing", "Auth turns it back before the handler runs", "The cache answers with the old page"],
+    "answer": 1,
+    "try": "Expire the session, then send the request.",
+    "why": "Auth is middleware that runs before the handler. With no valid session it answers 401 at once, so the cache and the database never see the request."
+  },
+  "git": {
+    "q": "You merge a feature branch into main, and main hasn't moved since you branched. With fast-forward, what does git do?",
+    "choices": ["Makes a new merge commit joining the two", "Slides the main sign forward; no new commit", "Copies the feature's commits onto main as new ones"],
+    "answer": 1,
+    "try": "Make a branch, commit on it, then merge with fast-forward.",
+    "why": "A branch is only a sign on one commit. If main is behind on the same line, git just moves the sign forward to the feature's last commit. A merge commit is only needed when both sides have moved."
+  },
+  "push-chain": {
+    "q": "One link in the chain is broken, so the banner never reaches the phone. What does the backend report?",
+    "choices": ["An error for the failed push", "The job still shows finished: nothing errors"],
+    "answer": 1,
+    "try": "Open one of the switches and send a notification.",
+    "why": "Each step only knows that it handed the signal on. When a link is open, the signal stops there and nothing upstream hears about it, which is why push bugs are hard to find."
+  },
+  "electric-eel": {
+    "q": "The eel wants a higher voltage. How should its cells be arranged?",
+    "choices": ["More cells in series, end to end", "More columns side by side", "The same cells, just bigger"],
+    "answer": 0,
+    "try": "Fire a discharge and watch the voltmeter climb, then add columns.",
+    "why": "Each cell adds about 0.15 V, so cells in series add up their volts. Columns side by side add current, not voltage."
+  },
+  "pencil": {
+    "q": "How does the graphite core get inside the wood?",
+    "choices": ["A hole is drilled down a solid stick", "It is laid in a groove between two slats glued together", "The wood is moulded around it"],
+    "answer": 1,
+    "try": "Hover to take the pencil apart.",
+    "why": "A pencil is two cedar slats, each with a groove. The core is laid in one, the other is glued on top, and the sandwich is shaped round."
+  },
+  "hydraulic-hose": {
+    "q": "The hose holds 27.5 MPa. Which layer is actually holding that pressure?",
+    "choices": ["The rubber tube", "The steel braids", "The outer cover"],
+    "answer": 1,
+    "try": "Take the hose apart layer by layer, then pump it.",
+    "why": "The rubber tube only seals the fluid in, and the cover only protects. The two braids of high-tensile steel wire carry the load."
+  },
+  "fried-rice": {
+    "q": "Why does the recipe use day-old rice instead of freshly cooked rice?",
+    "choices": ["It has more flavour", "It is drier, so the grains fry instead of clumping", "It cooks faster because it is cold"],
+    "answer": 1,
+    "try": "Step through the cooking and watch the rice in the wok.",
+    "why": "Fresh rice is wet and soft, so it clumps and steams. A night in the fridge dries the grains, so they separate and fry in the hot oil."
+  }
+}
