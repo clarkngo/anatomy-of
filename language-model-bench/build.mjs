@@ -10,6 +10,7 @@ import * as k from "../tools/anatomy/kit/iso-kit.mjs";
 import { kitScript } from "../tools/anatomy/scripts/inline-kit.mjs";
 import { EXPAND_BUTTON, EXPAND_CSS, EXPAND_JS } from "../tools/expand.mjs";
 import { CONTRAST_CSS } from "../tools/contrast.mjs";
+import { pathNav } from "../tools/path.mjs";
 import { calloutLayer, CALLOUT_CSS, CALLOUT_JS, LABELS_BUTTON } from "../tools/callouts.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -1008,7 +1009,7 @@ const ARTICLE_CSS = `${CALLOUT_CSS}
 .pc-head,.pc-parts{max-width:650px;margin:0 auto;padding:0 16px;color:var(--anatomy-text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
 .pc-head h1{font:600 34px/1.15 Georgia,serif;margin:28px 0 8px;color:var(--anatomy-strong)}
 .pc-head p{margin:0 0 8px;color:var(--anatomy-muted)}
-.pc-parts{padding-bottom:64px}.pc-parts ol{list-style:none;margin:0;padding:0}
+.pc-parts{padding-bottom:24px}.pc-path{max-width:650px;margin:0 auto;padding:0 16px 64px}.pc-parts ol{list-style:none;margin:0;padding:0}
 .pc-parts .pc-part{display:grid;grid-template-columns:40px 1fr;gap:2px 12px;padding:16px 8px;margin:0 -8px;border-top:1px solid color-mix(in srgb,var(--anatomy-muted) 30%,transparent);cursor:pointer;transition:background .2s}
 .pc-parts .pc-part:hover,.pc-parts .pc-part[data-on]{background:var(--anatomy-card)}
 .pc-parts .pc-part:focus-visible{outline:1px solid var(--anatomy-strong);outline-offset:-1px}
@@ -1034,8 +1035,9 @@ const attnTable = `<h2>Inside a layer · attention</h2><p class="tip">Each row i
 const body = `<style>${CONTRAST_CSS}${ARTICLE_CSS}${EXPAND_CSS}</style>
 <nav class="pc-nav"><a href="../">← anatomy/of</a><span class="pc-versions">version <a href="../language-model-computer/">computer</a> · <a href="../language-model/">tower</a> · <a href="../language-model-bench/" aria-current="page">bench</a></span></nav>
 <header class="pc-head"><h1>Anatomy of a language model</h1><p>It doesn't plan a sentence. It picks one next word, from odds it works out fresh each time, and then does it again.</p></header>
-${plateBody}
-<section class="pc-parts"><h2>The parts</h2><p class="tip">Point at a part to find it in the figure; click it to step the machine to it.</p><ol>${PARTS.map(({ id, title, text }, index) => `<li><div class="pc-part" data-select="${id}" tabindex="0" role="button" aria-label="${title}: show it in the figure"><span class="num">${String(index + 1).padStart(2, "0")}</span><h3>${title}</h3><p>${text}</p></div></li>`).join("")}</ol>${odds}${layerClose}${attnTable}</section>`;
+<div class="pc-stick">${plateBody}
+<section class="pc-parts"><h2>The parts</h2><p class="tip">Point at a part to find it in the figure; click it to step the machine to it.</p><ol>${PARTS.map(({ id, title, text }, index) => `<li><div class="pc-part" data-select="${id}" tabindex="0" role="button" aria-label="${title}: show it in the figure"><span class="num">${String(index + 1).padStart(2, "0")}</span><h3>${title}</h3><p>${text}</p></div></li>`).join("")}</ol>${odds}${layerClose}${attnTable}</section></div>
+<div class="pc-path">${pathNav("language-model-bench")}</div>`;
 
 const name = theme === "light" ? "index.html" : "dark.html";
 writeFileSync(join(HERE, name), k.pageHtml({ title: "Anatomy of a language model (bench)", theme, body, script: kitScript() + live + EXPAND_JS }));
