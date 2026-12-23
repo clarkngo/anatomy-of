@@ -128,6 +128,14 @@
     "thumb": "prompt-injection/thumb.svg"
   },
   {
+    "slug": "trace-recorder",
+    "title": "an agent trace",
+    "kind": "system",
+    "summary": "Record an agent run on a pen recorder, one span per model and tool call, and find the first bad step. Three of five runs end politely, with no error, and wrong.",
+    "parts": 5,
+    "thumb": "trace-recorder/thumb.svg"
+  },
+  {
     "slug": "git",
     "title": "git",
     "kind": "system",
